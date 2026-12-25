@@ -1,9 +1,10 @@
 #include "BrowserWindow.h"
+#include "BookmarkStore.h"
 
 #include <QDir>
+#include <QKeySequence>
+#include <QShortcut>
 #include <QStandardPaths>
-#include <QToolBar>
-#include <QToolButton>
 #include <QUrlQuery>
 #include <QWebEnginePage>
 
@@ -20,6 +21,8 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+
+    m_bookmarks = new BookmarkStore(this);
 
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
@@ -54,6 +57,15 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     connect(m_addressBar, &QLineEdit::returnPressed,
             this, &BrowserWindow::navigateFromAddressBar);
 
+    m_starBtn = new QToolButton(this);
+    m_starBtn->setText("Star");
+    connect(m_starBtn, &QToolButton::clicked, this, [this]() {
+        if (auto *v = currentView()) {
+            m_bookmarks->toggle(v->title(), v->url());
+            updateStarButton();
+        }
+    });
+
     auto *newTabBtn = new QToolButton(this);
     newTabBtn->setText("+");
     connect(newTabBtn, &QToolButton::clicked, this, [this]() {
@@ -64,8 +76,29 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     toolbar->addWidget(forwardBtn);
     toolbar->addWidget(reloadBtn);
     toolbar->addWidget(m_addressBar);
+    toolbar->addWidget(m_starBtn);
     toolbar->addWidget(newTabBtn);
 
+    addToolBarBreak(Qt::TopToolBarArea);
+    m_bookmarksBar = addToolBar("Bookmarks");
+    m_bookmarksBar->setMovable(false);
+    m_bookmarksBar->setStyleSheet(toolbar->styleSheet());
+
+    auto rebuildBookmarks = [this]() {
+        m_bookmarksBar->clear();
+        for (const BookmarkItem &item : m_bookmarks->all()) {
+            auto *btn = new QToolButton(m_bookmarksBar);
+            btn->setText(item.title.left(20));
+            btn->setToolTip(item.url.toString());
+            connect(btn, &QToolButton::clicked, this, [this, url = item.url]() {
+                if (auto *v = currentView()) v->setUrl(url);
+            });
+            m_bookmarksBar->addWidget(btn);
+        }
+        updateStarButton();
+    };
+    connect(m_bookmarks, &BookmarkStore::bookmarksChanged, this, rebuildBookmarks);
+    rebuildBookmarks();
     m_tabs = new QTabWidget(this);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
@@ -75,6 +108,10 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
             this, &BrowserWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged,
             this, &BrowserWindow::syncToolbarWithCurrentTab);
+
+    new QShortcut(QKeySequence(Qt::Key_F12), this, [this]() {
+        toggleDevTools();
+    });
 
     addNewTab();
 }
@@ -100,6 +137,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) {
             m_addressBar->setText(changedUrl.toString());
+            updateStarButton();
         }
     });
 
@@ -127,11 +165,44 @@ void BrowserWindow::syncToolbarWithCurrentTab() {
         m_addressBar->setText(view->url().toString());
         const QString title = view->title();
         setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
+        if (m_devToolsView && m_devToolsView->isVisible()) {
+            view->page()->setDevToolsPage(m_devToolsView->page());
+        }
+        updateStarButton();
     }
 }
 
+void BrowserWindow::toggleDevTools() {
+    auto *view = currentView();
+    if (!view) {
+        return;
+    }
+    if (!m_devToolsView) {
+        m_devToolsView = new QWebEngineView();
+        m_devToolsView->setAttribute(Qt::WA_DeleteOnClose, false);
+        m_devToolsView->setWindowTitle("DevTools - Quanalv Browse");
+        m_devToolsView->resize(1000, 700);
+    }
+    if (m_devToolsView->isVisible()) {
+        m_devToolsView->hide();
+        return;
+    }
+    view->page()->setDevToolsPage(m_devToolsView->page());
+    m_devToolsView->show();
+    m_devToolsView->raise();
+}
+
+void BrowserWindow::updateStarButton() {
+    if (!m_starBtn) {
+        return;
+    }
+    auto *view = currentView();
+    const bool saved = view && m_bookmarks->isBookmarked(view->url());
+    m_starBtn->setText(saved ? "Starred" : "Star");
+}
+
 QWebEngineView *BrowserWindow::currentView() const {
-    return qobject_cast<QWebEngineView *>(m_tabs->currentWidget());
+    return m_tabs ? qobject_cast<QWebEngineView *>(m_tabs->currentWidget()) : nullptr;
 }
 
 QUrl BrowserWindow::normalizeInput(const QString &text) const {
