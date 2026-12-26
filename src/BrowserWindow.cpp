@@ -1,5 +1,6 @@
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
+#include "DownloadManager.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
@@ -33,6 +34,9 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
 
     m_bookmarks = new BookmarkStore(this);
     m_history = new HistoryStore(this);
+    m_downloads = new DownloadManager(this);
+    connect(m_profile, &QWebEngineProfile::downloadRequested,
+            m_downloads, &DownloadManager::handleDownload);
 
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
@@ -100,6 +104,25 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     }
     connect(historyBtn, &QToolButton::clicked, this, &BrowserWindow::openHistoryPage);
     toolbar->addWidget(historyBtn);
+
+    auto *downloadsBtn = new QToolButton(this);
+    downloadsBtn->setToolTip("Downloads");
+    downloadsBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor("#1F2937"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(QPointF(8, 2.5), QPointF(8, 10.5));
+        p.drawLine(QPointF(5, 7.8), QPointF(8, 10.8));
+        p.drawLine(QPointF(11, 7.8), QPointF(8, 10.8));
+        p.drawLine(QPointF(3, 13.5), QPointF(13, 13.5));
+        downloadsBtn->setIcon(QIcon(px));
+    }
+    connect(downloadsBtn, &QToolButton::clicked, this, &BrowserWindow::openDownloadsPage);
+    toolbar->addWidget(downloadsBtn);
+
     toolbar->addWidget(newTabBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
@@ -195,11 +218,21 @@ void BrowserWindow::navigateFromAddressBar() {
         openHistoryPage();
         return;
     }
-    const QUrl target = normalizeInput(raw);
-    if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0 &&
-        target.host().compare("history", Qt::CaseInsensitive) == 0) {
-        openHistoryPage();
+    if (raw.compare("qbrowse://downloads", Qt::CaseInsensitive) == 0 ||
+        raw.compare("qbrowse://downloads/", Qt::CaseInsensitive) == 0) {
+        openDownloadsPage();
         return;
+    }
+    const QUrl target = normalizeInput(raw);
+    if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0) {
+        if (target.host().compare("history", Qt::CaseInsensitive) == 0) {
+            openHistoryPage();
+            return;
+        }
+        if (target.host().compare("downloads", Qt::CaseInsensitive) == 0) {
+            openDownloadsPage();
+            return;
+        }
     }
     if (auto *view = currentView()) {
         view->setUrl(target);
@@ -486,4 +519,82 @@ void BrowserWindow::openHistoryPage() {
     });
 
     renderHistory(view);
+}
+
+namespace {
+class DownloadsPage : public QWebEnginePage {
+public:
+    DownloadsPage(QWebEngineProfile *profile,
+                  DownloadManager *manager,
+                  QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_manager(manager) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (m_manager && url.scheme() == "qbrowse" && url.host() == "downloads") {
+            const QString path = url.path();
+            const QUrlQuery q(url);
+            if (path == "/clear") {
+                m_manager->clearCompleted();
+                return false;
+            }
+            if (path == "/open-folder") {
+                m_manager->openDownloadsFolder();
+                return false;
+            }
+            if (path == "/open") {
+                m_manager->openFileById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
+            if (path == "/folder") {
+                m_manager->openFolderById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    DownloadManager *m_manager = nullptr;
+};
+} // namespace
+
+void BrowserWindow::openDownloadsPage() {
+    if (!m_downloads || !m_tabs) {
+        return;
+    }
+
+    auto *view = new QWebEngineView(this);
+    auto *page = new DownloadsPage(m_profile, m_downloads, view);
+    view->setPage(page);
+
+    const int tabIdx = m_tabs->addTab(view, "Downloads");
+    m_tabs->setCurrentIndex(tabIdx);
+
+    auto refreshView = [this, view]() {
+        view->setHtml(m_downloads->renderPageHtml(), QUrl("qbrowse://downloads"));
+    };
+
+    connect(m_downloads, &DownloadManager::downloadsChanged, view, refreshView);
+
+    connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
+        const int idx = m_tabs->indexOf(view);
+        if (idx >= 0) {
+            m_tabs->setTabText(idx, title.isEmpty() ? "Downloads" : title.left(24));
+        }
+        if (view == currentView()) {
+            setWindowTitle((title.isEmpty() ? "Downloads" : title) + " - Quanalv Browse");
+        }
+    });
+
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) {
+            m_addressBar->setText(changedUrl.toString());
+            updateStarButton();
+        }
+    });
+
+    refreshView();
 }

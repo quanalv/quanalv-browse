@@ -9,6 +9,7 @@
 #include <QWebEngineView>
 
 class BookmarkStore;
+class DownloadManager;
 class HistoryStore;
 
 class BrowserWindow : public QMainWindow {
@@ -24,6 +25,7 @@ private slots:
     void syncToolbarWithCurrentTab();
     void toggleDevTools();
     void openHistoryPage();
+    void openDownloadsPage();
 
 private:
     QWebEngineView *currentView() const;
@@ -33,6 +35,7 @@ private:
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
     HistoryStore *m_history = nullptr;
+    DownloadManager *m_downloads = nullptr;
     QTabWidget *m_tabs = nullptr;
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
