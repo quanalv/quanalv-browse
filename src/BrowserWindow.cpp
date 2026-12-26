@@ -1,3 +1,6 @@
+#include "CookieManager.h"
+#include <QMessageBox>
+#include <functional>
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -36,6 +39,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         QWebEngineProfile::ForcePersistentCookies);
 
     m_bookmarks = new BookmarkStore(this);
+    m_cookies = new CookieManager(m_profile, m_profile && m_profile->isOffTheRecord(), this);
     m_history = new HistoryStore(this);
     m_downloads = new DownloadManager(this);
     connect(m_profile, &QWebEngineProfile::downloadRequested,
@@ -230,6 +234,7 @@ void BrowserWindow::closeTab(int index) {
 }
 
 void BrowserWindow::navigateFromAddressBar() {
+    if (m_addressBar->text().trimmed().compare("qbrowse://cookies", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://cookies/", Qt::CaseInsensitive) == 0) { openCookiesPage(); return; }
     const QString raw = m_addressBar->text().trimmed();
     if (raw.compare("qbrowse://history", Qt::CaseInsensitive) == 0 ||
         raw.compare("qbrowse://history/", Qt::CaseInsensitive) == 0) {
@@ -665,4 +670,71 @@ void BrowserWindow::openSettingsPage() {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
     view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+}
+namespace {
+class CookiesWebPage : public QWebEnginePage {
+public:
+    CookiesWebPage(QWebEngineProfile *profile,
+                   std::function<void(const QUrl &)> onAction,
+                   QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "cookies" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+} // namespace
+
+void BrowserWindow::openCookiesPage() {
+    if (!m_tabs || !m_cookies) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new CookiesWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/delete") {
+                QUrlQuery q(url);
+                const QString dom = QUrl::fromPercentEncoding(q.queryItemValue("domain").toUtf8());
+                m_cookies->deleteDomain(dom);
+                view->setHtml(
+                    CookieManager::html(m_cookies->domains(), QString("Removed cookies for %1.").arg(dom)),
+                    QUrl("qbrowse://cookies")
+                );
+                return;
+            }
+            if (url.path() == "/clear") {
+                const auto choice = QMessageBox::question(
+                    this,
+                    "Clear Cookies & Cache",
+                    "Are you sure you want to delete all cookies and cached site data?",
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No
+                );
+                if (choice == QMessageBox::Yes) {
+                    m_cookies->clearAll();
+                    view->setHtml(
+                        CookieManager::html(m_cookies->domains(), "All cookies and cache cleared."),
+                        QUrl("qbrowse://cookies")
+                    );
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Cookies & Data");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(CookieManager::html(m_cookies->domains()), QUrl("qbrowse://cookies"));
 }
