@@ -10,6 +10,7 @@
 
 class BookmarkStore;
 class PermissionStore;
+class CookieManager;
 class DownloadManager;
 class HistoryStore;
 
@@ -29,6 +30,7 @@ private slots:
     void syncToolbarWithCurrentTab();
     void toggleDevTools();
     void openBookmarksPage();
+    void openCookiesPage();
     void openSettingsPage();
     void openHistoryPage();
     void openDownloadsPage();
@@ -41,6 +43,7 @@ private:
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
     PermissionStore *m_permissions = nullptr;
+    CookieManager *m_cookies = nullptr;
     HistoryStore *m_history = nullptr;
     DownloadManager *m_downloads = nullptr;
     QTabWidget *m_tabs = nullptr;
