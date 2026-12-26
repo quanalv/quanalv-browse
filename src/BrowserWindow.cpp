@@ -1,3 +1,4 @@
+#include "TabWebPage.h"
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -183,7 +184,19 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
 
 void BrowserWindow::addNewTab(const QUrl &url) {
     auto *view = new QWebEngineView(this);
-    auto *page = new QWebEnginePage(m_profile, view);
+        auto *page = new TabWebPage(
+        m_profile,
+        [this](bool switchToTab) -> QWebEnginePage * {
+            const int prevIdx = m_tabs ? m_tabs->currentIndex() : -1;
+            addNewTab(QUrl());
+            auto *created = currentView();
+            if (!switchToTab && m_tabs && prevIdx >= 0) {
+                m_tabs->setCurrentIndex(prevIdx);
+            }
+            return created ? created->page() : nullptr;
+        },
+        view
+    );
     view->setPage(page);
 
     const int index = m_tabs->addTab(view, "New Tab");
