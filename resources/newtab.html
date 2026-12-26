@@ -252,7 +252,7 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
             <form id="shortcut-form" class="modal-form">
                 <label class="field-label">
                     <span>Name</span>
-                    <input id="shortcut-name" type="text" placeholder="e.g. My Project" required maxlength="32">
+                    <input id="shortcut-name" type="text" placeholder="e.g. My Shortcut" required maxlength="32">
                 </label>
                 <label class="field-label">
                     <span>URL</span>
@@ -268,7 +268,7 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
 
     <script>
         (function () {
-            const USE_24_HOUR_CLOCK = false; // 12h (AM/PM) default; ready for 24h later
+            const USE_24_HOUR_CLOCK = false; // 12 HR Format by default
             const STORAGE_KEY = "quanalv_custom_shortcuts_v1";
 
             const input = document.getElementById("search-input");
