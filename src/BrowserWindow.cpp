@@ -1,3 +1,24 @@
+#include "ToolbarPolish.h"
+#include <QTabBar>
+#include <QStyle>
+#include <QSizePolicy>
+#include <QProgressBar>
+#include <QFrame>
+#include "TabWebPage.h"
+#include "SessionStore.h"
+#include <QCloseEvent>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include "PermissionStore.h"
+#include <QMessageBox>
+#include "BookmarksPage.h"
+#include <QFile>
+#include <QFileDialog>
+#include "CookieManager.h"
+#include <QMessageBox>
+#include <functional>
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -23,8 +44,8 @@
 #include <QWebEnginePage>
 #include <functional>
 
-BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
-    setWindowTitle("Quanalv Browse");
+BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
+    setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
 
     const QString dataDir =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -38,6 +59,8 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         QWebEngineProfile::ForcePersistentCookies);
 
     m_bookmarks = new BookmarkStore(this);
+    m_permissions = new PermissionStore(this);
+    m_cookies = new CookieManager(m_profile, m_profile && m_profile->isOffTheRecord(), this);
     m_history = new HistoryStore(this);
     m_downloads = new DownloadManager(this);
     connect(m_profile, &QWebEngineProfile::downloadRequested,
@@ -92,6 +115,23 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     toolbar->addWidget(forwardBtn);
     toolbar->addWidget(reloadBtn);
     toolbar->addWidget(m_addressBar);
+        auto *bookmarksMgrBtn = new QToolButton(this);
+    bookmarksMgrBtn->setToolTip("Bookmarks (qbrowse://bookmarks)");
+    bookmarksMgrBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPolygonF ribbon;
+        ribbon << QPointF(4, 2) << QPointF(12, 2) << QPointF(12, 14)
+               << QPointF(8, 10.8) << QPointF(4, 14);
+        p.setPen(QPen(QColor("#0B192C"), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolygon(ribbon);
+        bookmarksMgrBtn->setIcon(QIcon(px));
+    }
+    connect(bookmarksMgrBtn, &QToolButton::clicked, this, &BrowserWindow::openBookmarksPage);
+    toolbar->addWidget(bookmarksMgrBtn);
     toolbar->addWidget(m_starBtn);
     auto *historyBtn = new QToolButton(this);
     historyBtn->setToolTip("History");
@@ -136,13 +176,29 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         px.fill(Qt::transparent);
         QPainter p(&px);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(Qt::white, 1.5));
+        p.setPen(QPen(QColor("#0B192C"), 1.5));
         p.drawEllipse(QRectF(5, 5, 6, 6));
         p.drawEllipse(QRectF(2.5, 2.5, 11, 11));
         settingsBtn->setIcon(QIcon(px));
     }
     connect(settingsBtn, &QToolButton::clicked, this, &BrowserWindow::openSettingsPage);
+        auto *privateBtn = new QToolButton(this);
+    privateBtn->setText("Private");
+    privateBtn->setToolTip("New Private Window (Ctrl+Shift+N)");
+    connect(privateBtn, &QToolButton::clicked, this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(privateBtn);
     toolbar->addWidget(settingsBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
@@ -169,16 +225,190 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
     m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
-
-    auto *central = new QWidget(this);
-    auto *centralLayout = new QVBoxLayout(central);
+    auto *centralHost = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(centralHost);
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
     centralLayout->addWidget(m_tabs, 1);
+        centralHost = new QWidget(this);
+    centralHost->setStyleSheet("background: #FFFFFF;");
+    centralLayout = new QVBoxLayout(centralHost);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
 
-    m_findBar = new FindBar([this]() { return currentView(); }, central);
+    auto *urlBand = new QWidget(centralHost);
+    urlBand->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    urlBand->setFixedHeight(34);
+    urlBand->setStyleSheet("background: #FFFFFF; border-bottom: 1px solid #CBD5E1;");
+    auto *urlLayout = new QHBoxLayout(urlBand);
+    urlLayout->setContentsMargins(6, 3, 6, 3);
+    urlLayout->setSpacing(0);
+    m_addressBar->setParent(urlBand);
+    m_addressBar->setFixedHeight(26);
+    m_addressBar->setStyleSheet(
+        "QLineEdit { background: #FFFFFF; color: #0F172A; border: 1px solid #94A3B8; "
+        "border-radius: 0px; padding: 2px 8px; font-size: 13px; "
+        "selection-background-color: #102542; selection-color: #FFFFFF; }"
+        "QLineEdit:focus { border-color: #102542; }"
+    );
+    m_addressBar->setVisible(true);
+    m_addressBar->show();
+    urlLayout->addWidget(m_addressBar, 1);
+
+    auto *actionBar = new QWidget(centralHost);
+    actionBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    actionBar->setFixedHeight(48);
+    actionBar->setStyleSheet("background: #F8FAFC; border-bottom: 1px solid #CBD5E1;");
+    auto *actionLayout = new QHBoxLayout(actionBar);
+    actionLayout->setContentsMargins(6, 3, 6, 3);
+    actionLayout->setSpacing(4);
+
+    QList<QToolButton *> primaryBtns;
+    QList<QToolButton *> otherBtns;
+    for (QToolButton *b : toolbar->findChildren<QToolButton *>()) {
+        const QString tip = b->toolTip().toLower();
+        const QString txt = b->text().trimmed();
+        if (txt == "<" || tip.contains("back")) {
+            b->setText("Back");
+            b->setIcon(ToolbarPolish::navArrowIcon(false));
+            primaryBtns.push_back(b);
+        } else if (txt == ">" || tip.contains("forward")) {
+            b->setText("Forward");
+            b->setIcon(ToolbarPolish::navArrowIcon(true));
+            primaryBtns.push_back(b);
+        } else if (txt.compare("Reload", Qt::CaseInsensitive) == 0 || tip.contains("reload") || tip.contains("refresh")) {
+            b->setText("Reload");
+            b->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
+            primaryBtns.push_back(b);
+        } else {
+            if (tip.contains("remove bookmark") || tip.contains("bookmark this")) {
+                b->setText("Star");
+                b->setIcon(ToolbarPolish::actionIcon("star"));
+            } else if (tip.contains("qbrowse://bookmarks")) {
+                b->setText("Bookmarks");
+                b->setIcon(ToolbarPolish::actionIcon("bookmarks"));
+            } else if (tip == "history" || txt.compare("History", Qt::CaseInsensitive) == 0) {
+                b->setText("History");
+                b->setIcon(ToolbarPolish::actionIcon("history"));
+            } else if (tip.contains("download")) {
+                b->setText("Downloads");
+                b->setIcon(ToolbarPolish::actionIcon("downloads"));
+            } else if (txt == "+" || tip.contains("new tab")) {
+                b->setText("New Tab");
+                b->setIcon(ToolbarPolish::actionIcon("newtab"));
+            } else if (tip.contains("private")) {
+                b->setText("Private");
+                b->setIcon(ToolbarPolish::actionIcon("private"));
+            } else if (tip.contains("settings")) {
+                b->setText("Settings");
+                b->setIcon(ToolbarPolish::actionIcon("settings"));
+            }
+            if (!b->text().trimmed().isEmpty() || !b->icon().isNull()) { otherBtns.push_back(b); } else { b->hide(); }
+        }
+    }
+
+    for (QToolButton *b : primaryBtns) {
+        b->setParent(actionBar);
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(16, 16));
+        b->setFixedSize(68, 42);
+        b->setStyleSheet(
+            "QToolButton { "
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5C8EC4, stop:0.5 #2F66A3, stop:1 #1B4370); "
+            "  color: #FFFFFF; font-size: 10px; font-weight: 700; border-radius: 0px; padding: 2px 4px; "
+            "  border-top: 1px solid #BBD6F2; border-left: 1px solid #BBD6F2; "
+            "  border-right: 1px solid #0B192C; border-bottom: 1px solid #0B192C; "
+            "}"
+            "QToolButton:hover { background: #2F66A3; }"
+        );
+        b->setVisible(true);
+        b->show();
+        actionLayout->addWidget(b);
+    }
+
+    auto *divider = new QFrame(actionBar);
+    divider->setFrameShape(QFrame::VLine);
+    divider->setStyleSheet("color: #CBD5E1; margin: 4px 6px;");
+    actionLayout->addWidget(divider);
+    actionLayout->addStretch(1);
+
+    for (QToolButton *b : otherBtns) {
+        b->setParent(actionBar);
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(16, 16));
+        b->setFixedHeight(42);
+        b->setMinimumWidth(58);
+        b->setStyleSheet(
+            "QToolButton { "
+            "  background: #FFFFFF; color: #0F172A; font-size: 10px; font-weight: 600; "
+            "  border: 1px solid #CBD5E1; border-radius: 0px; padding: 2px 6px; "
+            "}"
+            "QToolButton:hover { background: #E2E8F0; border-color: #102542; }"
+        );
+        b->setVisible(true);
+        b->show();
+        actionLayout->addWidget(b);
+    }
+
+    removeToolBar(toolbar);
+    toolbar->hide();
+    removeToolBar(m_bookmarksBar);
+    m_bookmarksBar->setStyleSheet("QToolBar { background: #F8FAFC; border-bottom: 1px solid #CBD5E1; padding: 2px 6px; }");
+    m_bookmarksBar->setVisible(SettingsPage::load().showBookmarksBar && !m_bookmarksBar->actions().isEmpty());
+
+    m_tabs->setTabPosition(QTabWidget::North);
+    m_tabs->setDocumentMode(false);
+    m_tabs->tabBar()->setDrawBase(false);
+    m_tabs->tabBar()->setExpanding(false);
+    m_tabs->tabBar()->setElideMode(Qt::ElideRight);
+    m_tabs->setStyleSheet(
+        "QTabWidget { background: #FFFFFF; border: none; }"
+        "QTabWidget::pane { border: none; border-top: 1px solid #CBD5E1; margin: 0px; padding: 0px; background: #FFFFFF; }"
+        "QTabWidget::tab-bar { alignment: left; left: 0px; top: 0px; background: #F1F5F9; }"
+        "QTabBar { background: #F1F5F9; color: #0F172A; }"
+        "QTabBar::tab { margin-top: 0px; margin-bottom: 0px; "
+        "  background: #E2E8F0; color: #0F172A; font-size: 12px; font-weight: 500; "
+        "  border: 1px solid #CBD5E1; border-bottom: none; border-radius: 0px; "
+        "  padding: 6px 14px; margin-right: 2px; min-width: 90px; max-width: 210px; "
+        "}"
+        "QTabBar::tab:selected { "
+        "  background: #FFFFFF; color: #0B192C; font-weight: 700; "
+        "  border-top: 2px solid #102542; border-left: 1px solid #CBD5E1; "
+        "  border-right: 1px solid #CBD5E1; border-bottom: 1px solid #FFFFFF; "
+        "}"
+        "QTabBar::tab:hover:!selected { background: #F8FAFC; color: #0B192C; }"
+    );
+
+    auto *loadBar = new QProgressBar(centralHost);
+    loadBar->setObjectName("quanalvLoadBar");
+    loadBar->setFixedHeight(3);
+    loadBar->setTextVisible(false);
+    loadBar->setRange(0, 100);
+    loadBar->setStyleSheet(
+        "QProgressBar { border: none; background: #E2E8F0; }"
+        "QProgressBar::chunk { background: #102542; }"
+    );
+    loadBar->hide();
+
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this, [this]() { addNewTab(); });
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), this, [this]() {
+        if (!m_tabs || m_tabs->count() == 0) { return; }
+        const int idx = m_tabs->currentIndex();
+        if (m_tabs->count() == 1) { addNewTab(); }
+        if (QWidget *w = m_tabs->widget(idx)) {
+            m_tabs->removeTab(idx);
+            w->deleteLater();
+        }
+    });
+
+    centralLayout->addWidget(urlBand);
+    centralLayout->addWidget(actionBar);
+    centralLayout->addWidget(m_bookmarksBar);
+    centralLayout->addWidget(loadBar);
+    centralLayout->addWidget(m_tabs, 1);
+    m_findBar = new FindBar([this]() { return currentView(); }, centralHost);
     centralLayout->addWidget(m_findBar);
-    setCentralWidget(central);
+    setCentralWidget(centralHost);
 
     FindBar::installShortcuts(this, m_findBar, [this]() { return currentView(); });
 
@@ -191,13 +421,107 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         toggleDevTools();
     });
 
-    addNewTab();
+    if (!m_incognito && SettingsPage::load().restoreSession) {
+        const SavedSession saved = SessionStore::load();
+        if (!saved.tabs.isEmpty()) {
+            for (const QUrl &tabUrl : saved.tabs) {
+                addNewTab(tabUrl);
+            }
+            if (saved.activeIndex >= 0 && saved.activeIndex < m_tabs->count()) {
+                m_tabs->setCurrentIndex(saved.activeIndex);
+            }
+        } else {
+            addNewTab();
+        }
+    } else {
+        addNewTab();
+    }
 }
 
 void BrowserWindow::addNewTab(const QUrl &url) {
     auto *view = new QWebEngineView(this);
-    auto *page = new QWebEnginePage(m_profile, view);
+        auto *page = new TabWebPage(
+        m_profile,
+        [this](bool switchToTab) -> QWebEnginePage * {
+            const int prevIdx = m_tabs ? m_tabs->currentIndex() : -1;
+            addNewTab(QUrl());
+            auto *created = currentView();
+            if (!switchToTab && m_tabs && prevIdx >= 0) {
+                m_tabs->setCurrentIndex(prevIdx);
+            }
+            return created ? created->page() : nullptr;
+        },
+        view
+    );
     view->setPage(page);
+    connect(page, &QWebEnginePage::featurePermissionRequested, this,
+            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
+        if (PermissionStore::featureKey(feature).isEmpty()) {
+            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+            return;
+        }
+        bool remembered = false;
+        if (m_permissions && m_permissions->lookup(origin, feature, &remembered)) {
+            page->setFeaturePermission(
+                origin, feature,
+                remembered ? QWebEnginePage::PermissionGrantedByUser
+                           : QWebEnginePage::PermissionDeniedByUser);
+            return;
+        }
+        auto *bar = new QWidget(centralWidget());
+        bar->setStyleSheet(
+            "background: #F5F7FB; border-top: 1px solid #CBD5E1;"
+        );
+        auto *layout = new QHBoxLayout(bar);
+        layout->setContentsMargins(12, 7, 12, 7);
+        layout->setSpacing(8);
+        auto *row = bar;
+
+        auto *label = new QLabel(
+            QString("%1 wants to use %2").arg(origin.host(), PermissionStore::featureLabel(feature)),
+            row
+        );
+        label->setStyleSheet("color: #0B192C; font-size: 13px; font-weight: 600;");
+
+        auto *allowBtn = new QPushButton("Allow", row);
+        allowBtn->setStyleSheet(
+            "QPushButton { background: #102542; color: #FFFFFF; border: 1px solid #0B192C; "
+            "border-radius: 0px; padding: 5px 14px; font-size: 12px; font-weight: 600; }"
+            "QPushButton:hover { background: #1E3A5F; }"
+        );
+
+        auto *blockBtn = new QPushButton("Block", row);
+        blockBtn->setStyleSheet(
+            "QPushButton { background: #FFFFFF; color: #0B192C; border: 1px solid #94A3B8; "
+            "border-radius: 0px; padding: 5px 14px; font-size: 12px; font-weight: 600; }"
+            "QPushButton:hover { background: #E2E8F0; }"
+        );
+
+        layout->addWidget(label);
+        layout->addStretch();
+        layout->addWidget(blockBtn);
+        layout->addWidget(allowBtn);
+        if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
+            hostLayout->addWidget(bar);
+        }
+
+        auto finish = [this, bar, page, origin, feature](bool grant) {
+            if (m_permissions) {
+                m_permissions->save(origin, feature, grant);
+            }
+            page->setFeaturePermission(
+                origin, feature,
+                grant ? QWebEnginePage::PermissionGrantedByUser
+                      : QWebEnginePage::PermissionDeniedByUser
+            );
+            if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
+                hostLayout->removeWidget(bar);
+            }
+            bar->deleteLater();
+        };
+        connect(allowBtn, &QPushButton::clicked, bar, [finish]() { finish(true); });
+        connect(blockBtn, &QPushButton::clicked, bar, [finish]() { finish(false); });
+    });
 
     const int index = m_tabs->addTab(view, "New Tab");
     m_tabs->setCurrentIndex(index);
@@ -243,6 +567,8 @@ void BrowserWindow::closeTab(int index) {
 }
 
 void BrowserWindow::navigateFromAddressBar() {
+    if (m_addressBar->text().trimmed().compare("qbrowse://bookmarks", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://bookmarks/", Qt::CaseInsensitive) == 0) { openBookmarksPage(); return; }
+    if (m_addressBar->text().trimmed().compare("qbrowse://cookies", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://cookies/", Qt::CaseInsensitive) == 0) { openCookiesPage(); return; }
     const QString raw = m_addressBar->text().trimmed();
     if (raw.compare("qbrowse://history", Qt::CaseInsensitive) == 0 ||
         raw.compare("qbrowse://history/", Qt::CaseInsensitive) == 0) {
@@ -667,6 +993,8 @@ void BrowserWindow::openSettingsPage() {
             s.searchEngine = q.queryItemValue("engine");
             s.startupUrl = q.queryItemValue("startup");
             s.showBookmarksBar = q.hasQueryItem("bookmarks");
+            s.restoreSession = q.hasQueryItem("restore");
+            if (!s.restoreSession) { SessionStore::clear(); }
             s.language = q.queryItemValue("lang") == "es" ? "es" : "en";
             SettingsPage::save(s);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
@@ -681,4 +1009,175 @@ void BrowserWindow::openSettingsPage() {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
     view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+}
+void BrowserWindow::closeEvent(QCloseEvent *event) {
+    if (!m_incognito && m_tabs) {
+        if (!m_incognito && SettingsPage::load().restoreSession) {
+            QList<QUrl> urls;
+            for (int i = 0; i < m_tabs->count(); ++i) {
+                if (auto *v = qobject_cast<QWebEngineView *>(m_tabs->widget(i))) {
+                    urls.push_back(v->url());
+                }
+            }
+            SessionStore::save(urls, m_tabs->currentIndex());
+        } else {
+            SessionStore::clear();
+        }
+    }
+    QMainWindow::closeEvent(event);
+}
+
+namespace {
+class BookmarksWebPage : public QWebEnginePage {
+public:
+    BookmarksWebPage(QWebEngineProfile *profile,
+                     std::function<void(const QUrl &)> onAction,
+                     QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "bookmarks" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+
+class CookiesWebPage : public QWebEnginePage {
+public:
+    CookiesWebPage(QWebEngineProfile *profile,
+                   std::function<void(const QUrl &)> onAction,
+                   QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "cookies" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+} // namespace
+
+void BrowserWindow::openBookmarksPage() {
+    if (!m_tabs || !m_bookmarks) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new BookmarksWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/delete") {
+                QUrlQuery q(url);
+                const QUrl target(QUrl::fromPercentEncoding(q.queryItemValue("url").toUtf8()));
+                if (m_bookmarks->isBookmarked(target)) {
+                    m_bookmarks->toggle(QString(), target);
+                }
+                view->setHtml(BookmarksPage::html(m_bookmarks->all(), "Bookmark removed."), QUrl("qbrowse://bookmarks"));
+                return;
+            }
+            if (url.path() == "/import") {
+                const QString path = QFileDialog::getOpenFileName(
+                    this, "Import Bookmarks HTML", QString(), "HTML Files (*.html *.htm)"
+                );
+                if (!path.isEmpty()) {
+                    QFile f(path);
+                    if (f.open(QIODevice::ReadOnly)) {
+                        const auto items = BookmarksPage::parseNetscapeHtml(QString::fromUtf8(f.readAll()));
+                        int added = 0;
+                        for (const BookmarkItem &it : items) {
+                            if (!m_bookmarks->isBookmarked(it.url)) {
+                                m_bookmarks->toggle(it.title, it.url);
+                                added++;
+                            }
+                        }
+                        view->setHtml(
+                            BookmarksPage::html(m_bookmarks->all(), QString("Imported %1 bookmark(s).").arg(added)),
+                            QUrl("qbrowse://bookmarks")
+                        );
+                    }
+                }
+                return;
+            }
+            if (url.path() == "/export") {
+                const QString path = QFileDialog::getSaveFileName(
+                    this, "Export Bookmarks HTML", "quanalv-bookmarks.html", "HTML Files (*.html)"
+                );
+                if (!path.isEmpty()) {
+                    QFile f(path);
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                        f.write(BookmarksPage::exportNetscapeHtml(m_bookmarks->all()).toUtf8());
+                        view->setHtml(
+                            BookmarksPage::html(m_bookmarks->all(), "Bookmarks exported."),
+                            QUrl("qbrowse://bookmarks")
+                        );
+                    }
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Bookmarks");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(BookmarksPage::html(m_bookmarks->all()), QUrl("qbrowse://bookmarks"));
+}
+
+void BrowserWindow::openCookiesPage() {
+    if (!m_tabs || !m_cookies) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new CookiesWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/delete") {
+                QUrlQuery q(url);
+                const QString dom = QUrl::fromPercentEncoding(q.queryItemValue("domain").toUtf8());
+                m_cookies->deleteDomain(dom);
+                view->setHtml(
+                    CookieManager::html(m_cookies->domains(), QString("Removed cookies for %1.").arg(dom)),
+                    QUrl("qbrowse://cookies")
+                );
+                return;
+            }
+            if (url.path() == "/clear") {
+                const auto choice = QMessageBox::question(
+                    this,
+                    "Clear Cookies & Cache",
+                    "Are you sure you want to delete all cookies and cached site data?",
+                    QMessageBox::Yes | QMessageBox::No,
+                    QMessageBox::No
+                );
+                if (choice == QMessageBox::Yes) {
+                    m_cookies->clearAll();
+                    view->setHtml(
+                        CookieManager::html(m_cookies->domains(), "All cookies and cache cleared."),
+                        QUrl("qbrowse://cookies")
+                    );
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Cookies & Data");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(CookieManager::html(m_cookies->domains()), QUrl("qbrowse://cookies"));
 }

@@ -15,6 +15,7 @@ BrowserSettings SettingsPage::load() {
         s.startupUrl = "https://google.com";
     }
     s.showBookmarksBar = store.value("ui/showBookmarksBar", true).toBool();
+    s.restoreSession = store.value("startup/restoreSession", true).toBool();
     s.language = store.value("ui/language", "en").toString() == "es" ? "es" : "en";
     return s;
 }
@@ -26,6 +27,7 @@ void SettingsPage::save(const BrowserSettings &settings) {
         ? QStringLiteral("https://google.com")
         : settings.startupUrl.trimmed());
     store.setValue("ui/showBookmarksBar", settings.showBookmarksBar);
+    store.setValue("startup/restoreSession", settings.restoreSession);
     store.setValue("ui/language", settings.language == "es" ? "es" : "en");
     store.sync();
 }
@@ -44,6 +46,7 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
     const QString googleSel = settings.searchEngine == "google" ? "selected" : "";
     const QString ddgSel = settings.searchEngine == "duckduckgo" ? "selected" : "";
     const QString bmChecked = settings.showBookmarksBar ? "checked" : "";
+    const QString restoreChecked = settings.restoreSession ? "checked" : "";
     const QString enSel = settings.language == "es" ? "" : "selected";
     const QString esSel = settings.language == "es" ? "selected" : "";
     const QString safeStartup = settings.startupUrl.toHtmlEscaped();
@@ -91,6 +94,9 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "        <div class='row'><div><div class='label'>Default tab URL</div>"
         "          <div class='desc'>Used when opening a URL manually</div></div>"
         "          <input type='text' name='startup' value='%4'></div>"
+        "        <div class='row'><div><div class='label'>Restore previous tabs on startup</div>"
+        "          <div class='desc'>Reopen open tabs when launching Quanalv Browse</div></div>"
+        "          <input type='checkbox' name='restore' value='1' %8></div>"
         "        <div class='section-head'>Appearance &amp; Language</div>"
         "        <div class='row'><div><div class='label'>Show bookmarks bar</div>"
         "          <div class='desc'>Display saved bookmarks below the toolbar</div></div>"
@@ -104,5 +110,5 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "    </main>"
         "  </div>"
         "</div></body></html>"
-    ).arg(banner, googleSel, ddgSel, safeStartup, bmChecked, enSel, esSel);
+    ).arg(banner, googleSel, ddgSel, safeStartup, bmChecked, enSel, esSel, restoreChecked);
 }

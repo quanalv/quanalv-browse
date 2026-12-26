@@ -7,6 +7,7 @@ struct BrowserSettings {
     QString searchEngine = "google";
     QString startupUrl = "https://google.com";
     bool showBookmarksBar = true;
+    bool restoreSession = true;
     QString language = "en";
 };
 

@@ -9,6 +9,8 @@
 #include <QWebEngineView>
 
 class BookmarkStore;
+class PermissionStore;
+class CookieManager;
 class DownloadManager;
 class FindBar;
 class HistoryStore;
@@ -17,7 +19,10 @@ class BrowserWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    explicit BrowserWindow(QWidget *parent = nullptr);
+    explicit BrowserWindow(bool incognito = false, QWidget *parent = nullptr);
+
+protected:
+    void closeEvent(QCloseEvent *event) override;
 
 private slots:
     void addNewTab(const QUrl &url = QUrl());
@@ -25,6 +30,8 @@ private slots:
     void navigateFromAddressBar();
     void syncToolbarWithCurrentTab();
     void toggleDevTools();
+    void openBookmarksPage();
+    void openCookiesPage();
     void openSettingsPage();
     void openHistoryPage();
     void openDownloadsPage();
@@ -34,8 +41,11 @@ private:
     QUrl normalizeInput(const QString &text) const;
     void updateStarButton();
 
+    bool m_incognito = false;
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
+    PermissionStore *m_permissions = nullptr;
+    CookieManager *m_cookies = nullptr;
     HistoryStore *m_history = nullptr;
     DownloadManager *m_downloads = nullptr;
     QTabWidget *m_tabs = nullptr;
