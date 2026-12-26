@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <QMainWindow>
 #include <QLineEdit>
@@ -9,6 +9,7 @@
 #include <QWebEngineView>
 
 class BookmarkStore;
+class HistoryStore;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -22,6 +23,7 @@ private slots:
     void navigateFromAddressBar();
     void syncToolbarWithCurrentTab();
     void toggleDevTools();
+    void openHistoryPage();
 
 private:
     QWebEngineView *currentView() const;
@@ -30,6 +32,7 @@ private:
 
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
+    HistoryStore *m_history = nullptr;
     QTabWidget *m_tabs = nullptr;
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
