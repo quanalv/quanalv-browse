@@ -110,12 +110,12 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
                     autocomplete="off"
                     autofocus
                 >
-                <kbd class="kbd-hint" title="Pulsa / para enfocar la búsqueda">/</kbd>
+                <kbd class="kbd-hint" title="Press / to focus search">/</kbd>
                 <button type="submit" class="search-submit">Search</button>
             </form>
         </section>
 
-        <section class="shortcuts-section" aria-label="Accesos rápidos">
+        <section class="shortcuts-section" aria-label="Quick access">
             <div class="section-header">
                 <span class="section-title">Quick Access</span>
                 <button type="button" id="add-shortcut-btn" class="add-btn">
@@ -259,7 +259,7 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
                     <input id="shortcut-url" type="text" placeholder="https://ejemplo.com" required>
                 </label>
                 <div class="modal-actions">
-                    <button type="button" id="modal-cancel" class="btn-secondary">Cancelar</button>
+                    <button type="button" id="modal-cancel" class="btn-secondary">Cancel</button>
                     <button type="submit" class="btn-primary">Agregar</button>
                 </div>
             </form>
@@ -268,7 +268,7 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
 
     <script>
         (function () {
-            const USE_24_HOUR_CLOCK = false; // 12h (AM/PM) por defecto; preparado para 24h más adelante
+            const USE_24_HOUR_CLOCK = false; // 12h (AM/PM) default; ready for 24h later
             const STORAGE_KEY = "quanalv_custom_shortcuts_v1";
 
             const input = document.getElementById("search-input");
@@ -386,7 +386,7 @@ kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
                     const removeBtn = document.createElement("button");
                     removeBtn.type = "button";
                     removeBtn.className = "card-remove";
-                    removeBtn.title = "Eliminar acceso directo";
+                    removeBtn.title = "Remove shortcut";
                     removeBtn.textContent = "×";
                     removeBtn.addEventListener("click", function (ev) {
                         ev.preventDefault();
