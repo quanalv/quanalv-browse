@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Nueva Pestaña</title>
+    <link rel="stylesheet" href="qrc:/newtab.css">
+</head>
+<body>
+    <div class="ambient-bg" aria-hidden="true"></div>
+
+    <main class="shell">
+        <header class="topbar">
+            <div class="brand">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <rect x="1.5" y="1.5" width="33" height="33" rx="10" fill="#FFFFFF" stroke="#E5E7EB" stroke-width="1.5"/>
+                        <circle cx="17.5" cy="17.5" r="8.5" stroke="#1F2937" stroke-width="2.4"/>
+                        <path d="M22.2 22.2L27 27" stroke="#2563EB" stroke-width="2.6" stroke-linecap="round"/>
+                        <circle cx="17.5" cy="17.5" r="2.6" fill="#2563EB"/>
+                    </svg>
+                </span>
+                <div class="brand-text">
+                    <span class="brand-name">Quanalv Browse</span>
+                    <span class="brand-tag">Light Edition</span>
+                </div>
+            </div>
+
+            <div class="clock-widget" aria-live="polite">
+                <span id="clock-time" class="clock-time">--:-- AM</span>
+                <span id="clock-date" class="clock-date"></span>
+            </div>
+        </header>
+
+        <section class="hero">
+            <h1 class="headline">¿Qué vamos a descubrir hoy?</h1>
+
+            <form id="search-form" class="search-box" action="https://www.google.com/search" method="get">
+                <span class="search-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="11" cy="11" r="7"/>
+                        <path d="M20 20L16.65 16.65"/>
+                    </svg>
+                </span>
+                <input
+                    id="search-input"
+                    type="text"
+                    name="q"
+                    placeholder="Buscar en Google..."
+                    autocomplete="off"
+                    autofocus
+                >
+                <kbd class="kbd-hint" title="Pulsa / para enfocar la búsqueda">/</kbd>
+                <button type="submit" class="search-submit">Buscar</button>
+            </form>
+        </section>
+
+        <section class="shortcuts-section" aria-label="Accesos rápidos">
+            <div class="section-header">
+                <span class="section-title">Quick Access</span>
+                <button type="button" id="add-shortcut-btn" class="add-btn">
+                    <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M10 4v12M4 10h12"/>
+                    </svg>
+                    <span>Add</span>
+                </button>
+            </div>
+
+            <div id="shortcuts-grid" class="shortcuts-grid">
+                <a class="shortcut-card" href="https://www.google.com/">
+                    <span class="card-icon icon-blue" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="7"/>
+                            <path d="M20 20l-3.5-3.5"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">Google</span>
+                        <span class="card-sub">Búsqueda web</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://github.com/">
+                    <span class="card-icon icon-slate" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">GitHub</span>
+                        <span class="card-sub">Código y repositorios</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://es.wikipedia.org/">
+                    <span class="card-icon icon-indigo" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+                            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">Wikipedia</span>
+                        <span class="card-sub">Enciclopedia libre</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://doc.qt.io/qt-6/">
+                    <span class="card-icon icon-green" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <polygon points="12 2 21 7 21 17 12 22 3 17 3 7 12 2"/>
+                            <path d="M12 22V12"/>
+                            <path d="M21 7l-9 5-9-5"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">Qt 6 Docs</span>
+                        <span class="card-sub">Documentación C++</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://www.debian.org/">
+                    <span class="card-icon icon-rose" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M12 21a9 9 0 1 1 6.36-2.64"/>
+                            <path d="M12 17a5 5 0 1 1 3.54-1.46"/>
+                            <circle cx="12" cy="12" r="1.5"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">Debian</span>
+                        <span class="card-sub">Sistema y paquetes</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://developer.mozilla.org/">
+                    <span class="card-icon icon-orange" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <polyline points="16 18 22 12 16 6"/>
+                            <polyline points="8 6 2 12 8 18"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">MDN Web Docs</span>
+                        <span class="card-sub">HTML, CSS y JS</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://stackoverflow.com/">
+                    <span class="card-icon icon-amber" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M4 17v3h16v-3"/>
+                            <path d="M8 16h8"/>
+                            <path d="M8.5 12.5l7.8 1.5"/>
+                            <path d="M10 9l7.2 3.2"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">Stack Overflow</span>
+                        <span class="card-sub">Preguntas técnicas</span>
+                    </span>
+                </a>
+
+                <a class="shortcut-card" href="https://www.youtube.com/">
+                    <span class="card-icon icon-red" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2.5" y="5.5" width="19" height="13" rx="3.5"/>
+                            <polygon points="10 9.5 15.5 12 10 14.5 10 9.5" fill="currentColor" stroke="none"/>
+                        </svg>
+                    </span>
+                    <span class="card-body">
+                        <span class="card-title">YouTube</span>
+                        <span class="card-sub">Videos y tutoriales</span>
+                    </span>
+                </a>
+            </div>
+        </section>
+
+        <footer class="footer-hints">
+            <span><kbd>/</kbd> Enfocar búsqueda</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span><kbd>F12</kbd> DevTools</span>
+            <span class="dot" aria-hidden="true">·</span>
+            <span>Qt 6 Multiplataforma</span>
+        </footer>
+    </main>
+
+    <!-- Modal para agregar acceso directo -->
+    <div id="shortcut-modal" class="modal-backdrop" hidden>
+        <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <h2 id="modal-title" class="modal-title">Agregar acceso directo</h2>
+            <form id="shortcut-form" class="modal-form">
+                <label class="field-label">
+                    <span>Nombre</span>
+                    <input id="shortcut-name" type="text" placeholder="Ej. Mi Proyecto" required maxlength="32">
+                </label>
+                <label class="field-label">
+                    <span>URL</span>
+                    <input id="shortcut-url" type="text" placeholder="https://ejemplo.com" required>
+                </label>
+                <div class="modal-actions">
+                    <button type="button" id="modal-cancel" class="btn-secondary">Cancelar</button>
+                    <button type="submit" class="btn-primary">Agregar</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        (function () {
+            const USE_24_HOUR_CLOCK = false; // 12h (AM/PM) por defecto; preparado para 24h más adelante
+            const STORAGE_KEY = "quanalv_custom_shortcuts_v1";
+
+            const input = document.getElementById("search-input");
+            const grid = document.getElementById("shortcuts-grid");
+            const addBtn = document.getElementById("add-shortcut-btn");
+            const modal = document.getElementById("shortcut-modal");
+            const modalCancel = document.getElementById("modal-cancel");
+            const shortcutForm = document.getElementById("shortcut-form");
+            const nameInput = document.getElementById("shortcut-name");
+            const urlInput = document.getElementById("shortcut-url");
+
+            document.addEventListener("keydown", function (e) {
+                if (e.key === "Escape" && !modal.hidden) {
+                    closeModal();
+                    return;
+                }
+                if (e.key === "/" && modal.hidden && document.activeElement !== input) {
+                    e.preventDefault();
+                    input.focus();
+                }
+            });
+
+            function updateClock() {
+                const now = new Date();
+                const hours = now.getHours();
+                const mm = String(now.getMinutes()).padStart(2, "0");
+
+                let timeText;
+                if (USE_24_HOUR_CLOCK) {
+                    timeText = String(hours).padStart(2, "0") + ":" + mm;
+                } else {
+                    const h12 = hours % 12 || 12;
+                    const period = hours >= 12 ? "PM" : "AM";
+                    timeText = h12 + ":" + mm + " " + period;
+                }
+                document.getElementById("clock-time").textContent = timeText;
+
+                try {
+                    const dateStr = now.toLocaleDateString("es", {
+                        weekday: "long",
+                        day: "numeric",
+                        month: "long"
+                    });
+                    document.getElementById("clock-date").textContent =
+                        dateStr.charAt(0).toUpperCase() + dateStr.slice(1);
+                } catch (_) {
+                    document.getElementById("clock-date").textContent = "";
+                }
+            }
+
+            function loadCustomShortcuts() {
+                try {
+                    const raw = localStorage.getItem(STORAGE_KEY);
+                    return raw ? JSON.parse(raw) : [];
+                } catch (_) {
+                    return [];
+                }
+            }
+
+            function saveCustomShortcuts(items) {
+                try {
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+                } catch (_) {
+                    // Storage may be restricted for qrc:// origins; keep in-memory for session
+                }
+            }
+
+            let customShortcuts = loadCustomShortcuts();
+
+            function normalizeUrl(raw) {
+                const trimmed = raw.trim();
+                if (!trimmed) return "";
+                if (/^https?:\/\//i.test(trimmed)) return trimmed;
+                return "https://" + trimmed;
+            }
+
+            function extractHost(urlStr) {
+                try {
+                    return new URL(urlStr).hostname.replace(/^www\./, "");
+                } catch (_) {
+                    return urlStr;
+                }
+            }
+
+            function renderCustomShortcuts() {
+                grid.querySelectorAll(".shortcut-card.custom").forEach(function (el) {
+                    el.remove();
+                });
+
+                customShortcuts.forEach(function (item, idx) {
+                    const card = document.createElement("a");
+                    card.className = "shortcut-card custom";
+                    card.href = item.url;
+
+                    const initial = (item.name.trim()[0] || "?").toUpperCase();
+
+                    const icon = document.createElement("span");
+                    icon.className = "card-icon icon-blue";
+                    icon.textContent = initial;
+
+                    const body = document.createElement("span");
+                    body.className = "card-body";
+
+                    const title = document.createElement("span");
+                    title.className = "card-title";
+                    title.textContent = item.name;
+
+                    const sub = document.createElement("span");
+                    sub.className = "card-sub";
+                    sub.textContent = extractHost(item.url);
+
+                    body.appendChild(title);
+                    body.appendChild(sub);
+
+                    const removeBtn = document.createElement("button");
+                    removeBtn.type = "button";
+                    removeBtn.className = "card-remove";
+                    removeBtn.title = "Eliminar acceso directo";
+                    removeBtn.textContent = "×";
+                    removeBtn.addEventListener("click", function (ev) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        customShortcuts.splice(idx, 1);
+                        saveCustomShortcuts(customShortcuts);
+                        renderCustomShortcuts();
+                    });
+
+                    card.appendChild(icon);
+                    card.appendChild(body);
+                    card.appendChild(removeBtn);
+                    grid.appendChild(card);
+                });
+            }
+
+            function openModal() {
+                modal.hidden = false;
+                nameInput.value = "";
+                urlInput.value = "";
+                nameInput.focus();
+            }
+
+            function closeModal() {
+                modal.hidden = true;
+            }
+
+            addBtn.addEventListener("click", openModal);
+            modalCancel.addEventListener("click", closeModal);
+            modal.addEventListener("click", function (e) {
+                if (e.target === modal) closeModal();
+            });
+
+            shortcutForm.addEventListener("submit", function (e) {
+                e.preventDefault();
+                const name = nameInput.value.trim();
+                const url = normalizeUrl(urlInput.value);
+                if (!name || !url) return;
+                customShortcuts.push({ name: name, url: url });
+                saveCustomShortcuts(customShortcuts);
+                renderCustomShortcuts();
+                closeModal();
+            });
+
+            updateClock();
+            setInterval(updateClock, 15000);
+            renderCustomShortcuts();
+        })();
+    </script>
+</body>
+</html>

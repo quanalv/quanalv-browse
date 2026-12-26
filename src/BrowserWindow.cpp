@@ -1,5 +1,7 @@
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
+#include "NewTabPage.h"
+#include "Theme.h"
 
 #include <QDir>
 #include <QKeySequence>
@@ -26,13 +28,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
 
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
-    toolbar->setStyleSheet(
-        "QToolBar { background: #0B192C; spacing: 6px; padding: 6px; border: none; }"
-        "QToolButton { color: #FFFFFF; background: transparent; padding: 4px 8px; border-radius: 4px; }"
-        "QToolButton:hover { background: #1E3A5F; }"
-        "QLineEdit { background: #102542; color: #FFFFFF; border: 1px solid #2A4D7A; "
-        "border-radius: 4px; padding: 5px 8px; }"
-    );
+    toolbar->setStyleSheet(Theme::toolbarStyleSheet());
 
     auto *backBtn = new QToolButton(this);
     backBtn->setText("<");
@@ -61,6 +57,9 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_starBtn->setText("Star");
     connect(m_starBtn, &QToolButton::clicked, this, [this]() {
         if (auto *v = currentView()) {
+            if (NewTabPage::isNewTabUrl(v->url())) {
+                return;
+            }
             m_bookmarks->toggle(v->title(), v->url());
             updateStarButton();
         }
@@ -82,7 +81,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     addToolBarBreak(Qt::TopToolBarArea);
     m_bookmarksBar = addToolBar("Bookmarks");
     m_bookmarksBar->setMovable(false);
-    m_bookmarksBar->setStyleSheet(toolbar->styleSheet());
+    m_bookmarksBar->setStyleSheet(Theme::bookmarksBarStyleSheet());
 
     auto rebuildBookmarks = [this]() {
         m_bookmarksBar->clear();
@@ -102,6 +101,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs = new QTabWidget(this);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
+    m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
     setCentralWidget(m_tabs);
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
@@ -136,12 +136,16 @@ void BrowserWindow::addNewTab(const QUrl &url) {
 
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) {
-            m_addressBar->setText(changedUrl.toString());
+            if (NewTabPage::isNewTabUrl(changedUrl)) {
+                m_addressBar->clear();
+            } else {
+                m_addressBar->setText(changedUrl.toString());
+            }
             updateStarButton();
         }
     });
 
-    view->setUrl(url);
+    view->setUrl(url.isEmpty() ? NewTabPage::url() : url);
 }
 
 void BrowserWindow::closeTab(int index) {
@@ -162,7 +166,12 @@ void BrowserWindow::navigateFromAddressBar() {
 
 void BrowserWindow::syncToolbarWithCurrentTab() {
     if (auto *view = currentView()) {
-        m_addressBar->setText(view->url().toString());
+        const QUrl url = view->url();
+        if (NewTabPage::isNewTabUrl(url)) {
+            m_addressBar->clear();
+        } else {
+            m_addressBar->setText(url.toString());
+        }
         const QString title = view->title();
         setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
         if (m_devToolsView && m_devToolsView->isVisible()) {
@@ -197,7 +206,9 @@ void BrowserWindow::updateStarButton() {
         return;
     }
     auto *view = currentView();
-    const bool saved = view && m_bookmarks->isBookmarked(view->url());
+    const bool isNewTab = view && NewTabPage::isNewTabUrl(view->url());
+    m_starBtn->setEnabled(!isNewTab);
+    const bool saved = view && !isNewTab && m_bookmarks->isBookmarked(view->url());
     m_starBtn->setText(saved ? "Starred" : "Star");
 }
 
@@ -208,7 +219,7 @@ QWebEngineView *BrowserWindow::currentView() const {
 QUrl BrowserWindow::normalizeInput(const QString &text) const {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
-        return QUrl("https://duckduckgo.com");
+        return QUrl("https://www.google.com");
     }
     if (trimmed.contains("://")) {
         return QUrl::fromUserInput(trimmed);
@@ -216,7 +227,7 @@ QUrl BrowserWindow::normalizeInput(const QString &text) const {
     if (!trimmed.contains(' ') && trimmed.contains('.')) {
         return QUrl::fromUserInput("https://" + trimmed);
     }
-    QUrl search("https://duckduckgo.com");
+    QUrl search("https://www.google.com/search");
     QUrlQuery query;
     query.addQueryItem("q", trimmed);
     search.setQuery(query);

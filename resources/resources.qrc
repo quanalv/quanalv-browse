@@ -1,0 +1,6 @@
+<RCC>
+    <qresource prefix="/">
+        <file>newtab.html</file>
+        <file>newtab.css</file>
+    </qresource>
+</RCC>

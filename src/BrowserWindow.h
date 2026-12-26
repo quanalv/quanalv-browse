@@ -1,4 +1,4 @@
-﻿#pragma once
+#pragma once
 
 #include <QMainWindow>
 #include <QLineEdit>
@@ -17,7 +17,7 @@ public:
     explicit BrowserWindow(QWidget *parent = nullptr);
 
 private slots:
-    void addNewTab(const QUrl &url = QUrl("https://duckduckgo.com"));
+    void addNewTab(const QUrl &url = QUrl());
     void closeTab(int index);
     void navigateFromAddressBar();
     void syncToolbarWithCurrentTab();
