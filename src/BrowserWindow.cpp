@@ -1,3 +1,9 @@
+#include "ToolbarPolish.h"
+#include <QTabBar>
+#include <QStyle>
+#include <QSizePolicy>
+#include <QProgressBar>
+#include <QFrame>
 #include "TabWebPage.h"
 #include "SessionStore.h"
 #include <QCloseEvent>
@@ -221,6 +227,182 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     auto *centralLayout = new QVBoxLayout(centralHost);
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_tabs, 1);
+        centralHost = new QWidget(this);
+    centralHost->setStyleSheet("background: #FFFFFF;");
+    centralLayout = new QVBoxLayout(centralHost);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+
+    auto *urlBand = new QWidget(centralHost);
+    urlBand->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    urlBand->setFixedHeight(34);
+    urlBand->setStyleSheet("background: #FFFFFF; border-bottom: 1px solid #CBD5E1;");
+    auto *urlLayout = new QHBoxLayout(urlBand);
+    urlLayout->setContentsMargins(6, 3, 6, 3);
+    urlLayout->setSpacing(0);
+    m_addressBar->setParent(urlBand);
+    m_addressBar->setFixedHeight(26);
+    m_addressBar->setStyleSheet(
+        "QLineEdit { background: #FFFFFF; color: #0F172A; border: 1px solid #94A3B8; "
+        "border-radius: 0px; padding: 2px 8px; font-size: 13px; "
+        "selection-background-color: #102542; selection-color: #FFFFFF; }"
+        "QLineEdit:focus { border-color: #102542; }"
+    );
+    m_addressBar->setVisible(true);
+    m_addressBar->show();
+    urlLayout->addWidget(m_addressBar, 1);
+
+    auto *actionBar = new QWidget(centralHost);
+    actionBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+    actionBar->setFixedHeight(48);
+    actionBar->setStyleSheet("background: #F8FAFC; border-bottom: 1px solid #CBD5E1;");
+    auto *actionLayout = new QHBoxLayout(actionBar);
+    actionLayout->setContentsMargins(6, 3, 6, 3);
+    actionLayout->setSpacing(4);
+
+    QList<QToolButton *> primaryBtns;
+    QList<QToolButton *> otherBtns;
+    for (QToolButton *b : toolbar->findChildren<QToolButton *>()) {
+        const QString tip = b->toolTip().toLower();
+        const QString txt = b->text().trimmed();
+        if (txt == "<" || tip.contains("back")) {
+            b->setText("Back");
+            b->setIcon(ToolbarPolish::navArrowIcon(false));
+            primaryBtns.push_back(b);
+        } else if (txt == ">" || tip.contains("forward")) {
+            b->setText("Forward");
+            b->setIcon(ToolbarPolish::navArrowIcon(true));
+            primaryBtns.push_back(b);
+        } else if (txt.compare("Reload", Qt::CaseInsensitive) == 0 || tip.contains("reload") || tip.contains("refresh")) {
+            b->setText("Reload");
+            b->setIcon(style()->standardIcon(QStyle::SP_BrowserReload));
+            primaryBtns.push_back(b);
+        } else {
+            if (tip.contains("remove bookmark") || tip.contains("bookmark this")) {
+                b->setText("Star");
+                b->setIcon(ToolbarPolish::actionIcon("star"));
+            } else if (tip.contains("qbrowse://bookmarks")) {
+                b->setText("Bookmarks");
+                b->setIcon(ToolbarPolish::actionIcon("bookmarks"));
+            } else if (tip == "history" || txt.compare("History", Qt::CaseInsensitive) == 0) {
+                b->setText("History");
+                b->setIcon(ToolbarPolish::actionIcon("history"));
+            } else if (tip.contains("download")) {
+                b->setText("Downloads");
+                b->setIcon(ToolbarPolish::actionIcon("downloads"));
+            } else if (txt == "+" || tip.contains("new tab")) {
+                b->setText("New Tab");
+                b->setIcon(ToolbarPolish::actionIcon("newtab"));
+            } else if (tip.contains("private")) {
+                b->setText("Private");
+                b->setIcon(ToolbarPolish::actionIcon("private"));
+            } else if (tip.contains("settings")) {
+                b->setText("Settings");
+                b->setIcon(ToolbarPolish::actionIcon("settings"));
+            }
+            if (!b->text().trimmed().isEmpty() || !b->icon().isNull()) { otherBtns.push_back(b); } else { b->hide(); }
+        }
+    }
+
+    for (QToolButton *b : primaryBtns) {
+        b->setParent(actionBar);
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(16, 16));
+        b->setFixedSize(68, 42);
+        b->setStyleSheet(
+            "QToolButton { "
+            "  background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #5C8EC4, stop:0.5 #2F66A3, stop:1 #1B4370); "
+            "  color: #FFFFFF; font-size: 10px; font-weight: 700; border-radius: 0px; padding: 2px 4px; "
+            "  border-top: 1px solid #BBD6F2; border-left: 1px solid #BBD6F2; "
+            "  border-right: 1px solid #0B192C; border-bottom: 1px solid #0B192C; "
+            "}"
+            "QToolButton:hover { background: #2F66A3; }"
+        );
+        b->setVisible(true);
+        b->show();
+        actionLayout->addWidget(b);
+    }
+
+    auto *divider = new QFrame(actionBar);
+    divider->setFrameShape(QFrame::VLine);
+    divider->setStyleSheet("color: #CBD5E1; margin: 4px 6px;");
+    actionLayout->addWidget(divider);
+    actionLayout->addStretch(1);
+
+    for (QToolButton *b : otherBtns) {
+        b->setParent(actionBar);
+        b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+        b->setIconSize(QSize(16, 16));
+        b->setFixedHeight(42);
+        b->setMinimumWidth(58);
+        b->setStyleSheet(
+            "QToolButton { "
+            "  background: #FFFFFF; color: #0F172A; font-size: 10px; font-weight: 600; "
+            "  border: 1px solid #CBD5E1; border-radius: 0px; padding: 2px 6px; "
+            "}"
+            "QToolButton:hover { background: #E2E8F0; border-color: #102542; }"
+        );
+        b->setVisible(true);
+        b->show();
+        actionLayout->addWidget(b);
+    }
+
+    removeToolBar(toolbar);
+    toolbar->hide();
+    removeToolBar(m_bookmarksBar);
+    m_bookmarksBar->setStyleSheet("QToolBar { background: #F8FAFC; border-bottom: 1px solid #CBD5E1; padding: 2px 6px; }");
+    m_bookmarksBar->setVisible(SettingsPage::load().showBookmarksBar && !m_bookmarksBar->actions().isEmpty());
+
+    m_tabs->setTabPosition(QTabWidget::North);
+    m_tabs->setDocumentMode(false);
+    m_tabs->tabBar()->setDrawBase(false);
+    m_tabs->tabBar()->setExpanding(false);
+    m_tabs->tabBar()->setElideMode(Qt::ElideRight);
+    m_tabs->setStyleSheet(
+        "QTabWidget { background: #FFFFFF; border: none; }"
+        "QTabWidget::pane { border: none; border-top: 1px solid #CBD5E1; margin: 0px; padding: 0px; background: #FFFFFF; }"
+        "QTabWidget::tab-bar { alignment: left; left: 0px; top: 0px; background: #F1F5F9; }"
+        "QTabBar { background: #F1F5F9; color: #0F172A; }"
+        "QTabBar::tab { margin-top: 0px; margin-bottom: 0px; "
+        "  background: #E2E8F0; color: #0F172A; font-size: 12px; font-weight: 500; "
+        "  border: 1px solid #CBD5E1; border-bottom: none; border-radius: 0px; "
+        "  padding: 6px 14px; margin-right: 2px; min-width: 90px; max-width: 210px; "
+        "}"
+        "QTabBar::tab:selected { "
+        "  background: #FFFFFF; color: #0B192C; font-weight: 700; "
+        "  border-top: 2px solid #102542; border-left: 1px solid #CBD5E1; "
+        "  border-right: 1px solid #CBD5E1; border-bottom: 1px solid #FFFFFF; "
+        "}"
+        "QTabBar::tab:hover:!selected { background: #F8FAFC; color: #0B192C; }"
+    );
+
+    auto *loadBar = new QProgressBar(centralHost);
+    loadBar->setObjectName("quanalvLoadBar");
+    loadBar->setFixedHeight(3);
+    loadBar->setTextVisible(false);
+    loadBar->setRange(0, 100);
+    loadBar->setStyleSheet(
+        "QProgressBar { border: none; background: #E2E8F0; }"
+        "QProgressBar::chunk { background: #102542; }"
+    );
+    loadBar->hide();
+
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this, [this]() { addNewTab(); });
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), this, [this]() {
+        if (!m_tabs || m_tabs->count() == 0) { return; }
+        const int idx = m_tabs->currentIndex();
+        if (m_tabs->count() == 1) { addNewTab(); }
+        if (QWidget *w = m_tabs->widget(idx)) {
+            m_tabs->removeTab(idx);
+            w->deleteLater();
+        }
+    });
+
+    centralLayout->addWidget(urlBand);
+    centralLayout->addWidget(actionBar);
+    centralLayout->addWidget(m_bookmarksBar);
+    centralLayout->addWidget(loadBar);
     centralLayout->addWidget(m_tabs, 1);
     setCentralWidget(centralHost);
 
