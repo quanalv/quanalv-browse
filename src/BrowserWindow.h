@@ -18,6 +18,9 @@ class BrowserWindow : public QMainWindow {
 public:
     explicit BrowserWindow(QWidget *parent = nullptr);
 
+protected:
+    void closeEvent(QCloseEvent *event) override;
+
 private slots:
     void addNewTab(const QUrl &url = QUrl());
     void closeTab(int index);
