@@ -1,3 +1,5 @@
+#include "SessionStore.h"
+#include <QCloseEvent>
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -178,7 +180,21 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         toggleDevTools();
     });
 
-    addNewTab();
+    if (SettingsPage::load().restoreSession) {
+        const SavedSession saved = SessionStore::load();
+        if (!saved.tabs.isEmpty()) {
+            for (const QUrl &tabUrl : saved.tabs) {
+                addNewTab(tabUrl);
+            }
+            if (saved.activeIndex >= 0 && saved.activeIndex < m_tabs->count()) {
+                m_tabs->setCurrentIndex(saved.activeIndex);
+            }
+        } else {
+            addNewTab();
+        }
+    } else {
+        addNewTab();
+    }
 }
 
 void BrowserWindow::addNewTab(const QUrl &url) {
@@ -651,6 +667,8 @@ void BrowserWindow::openSettingsPage() {
             s.searchEngine = q.queryItemValue("engine");
             s.startupUrl = q.queryItemValue("startup");
             s.showBookmarksBar = q.hasQueryItem("bookmarks");
+            s.restoreSession = q.hasQueryItem("restore");
+            if (!s.restoreSession) { SessionStore::clear(); }
             s.language = q.queryItemValue("lang") == "es" ? "es" : "en";
             SettingsPage::save(s);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
@@ -665,4 +683,20 @@ void BrowserWindow::openSettingsPage() {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
     view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+}
+void BrowserWindow::closeEvent(QCloseEvent *event) {
+    if (m_tabs) {
+        if (SettingsPage::load().restoreSession) {
+            QList<QUrl> urls;
+            for (int i = 0; i < m_tabs->count(); ++i) {
+                if (auto *v = qobject_cast<QWebEngineView *>(m_tabs->widget(i))) {
+                    urls.push_back(v->url());
+                }
+            }
+            SessionStore::save(urls, m_tabs->currentIndex());
+        } else {
+            SessionStore::clear();
+        }
+    }
+    QMainWindow::closeEvent(event);
 }
