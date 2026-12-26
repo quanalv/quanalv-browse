@@ -20,6 +20,8 @@ qt_add_executable(quanalv-browse
     src/HistoryStore.cpp
     src/DownloadManager.h
     src/DownloadManager.cpp
+    src/FindBar.h
+    src/FindBar.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

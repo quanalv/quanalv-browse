@@ -4,6 +4,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
+#include "FindBar.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
@@ -18,6 +19,7 @@
 #include <QSize>
 #include <QStandardPaths>
 #include <QUrlQuery>
+#include <QVBoxLayout>
 #include <QWebEnginePage>
 #include <functional>
 
@@ -167,7 +169,18 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
     m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
-    setCentralWidget(m_tabs);
+
+    auto *central = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(central);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_tabs, 1);
+
+    m_findBar = new FindBar([this]() { return currentView(); }, central);
+    centralLayout->addWidget(m_findBar);
+    setCentralWidget(central);
+
+    FindBar::installShortcuts(this, m_findBar, [this]() { return currentView(); });
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
             this, &BrowserWindow::closeTab);
@@ -269,6 +282,9 @@ void BrowserWindow::syncToolbarWithCurrentTab() {
         setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
         if (m_devToolsView && m_devToolsView->isVisible()) {
             view->page()->setDevToolsPage(m_devToolsView->page());
+        }
+        if (m_findBar) {
+            m_findBar->onActiveViewChanged();
         }
         updateStarButton();
     }
