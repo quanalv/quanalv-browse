@@ -5,6 +5,66 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>New Tab</title>
     <link rel="stylesheet" href="qrc:/newtab.css">
+<style id="quanalv-ntp-override">
+*, *::before, *::after {
+  border-radius: 0px !important;
+  box-shadow: none !important;
+}
+input:focus, form:focus-within, .search-box:focus-within, .search-wrap:focus-within {
+  box-shadow: none !important;
+  outline: none !important;
+}
+kbd, .kbd, .shortcut-key, .search-hint, .hints, footer, .footer {
+  display: none !important;
+}
+</style>
+<script id="quanalv-ntp-script">
+(function () {
+  const DEFAULT_HOSTS = [
+    "google.com", "github.com", "wikipedia.org", "doc.qt.io",
+    "debian.org", "developer.mozilla.org", "stackoverflow.com", "youtube.com"
+  ];
+  function isDefaultTile(el) {
+    const txt = (el.textContent || "").toLowerCase();
+    const href = (el.getAttribute("href") || "").toLowerCase();
+    return DEFAULT_HOSTS.some(h => href.includes(h)) ||
+      ["web search", "code & repositories", "free encyclopedia", "c++ documentation",
+       "system & packages", "html, css", "technical q&a", "videos & tutorials"]
+        .some(label => txt.includes(label));
+  }
+  function syncNewTab() {
+    document.querySelectorAll("kbd, .kbd, .shortcut-key").forEach(el => el.remove());
+    document.querySelectorAll("div, footer, p").forEach(el => {
+      const t = (el.textContent || "").trim();
+      if (t === "/" || (t.includes("Focus search") && t.includes("DevTools"))) {
+        el.remove();
+      }
+    });
+    const tiles = Array.from(document.querySelectorAll("a, .tile, .shortcut, .card"));
+    let userCount = 0;
+    for (const el of tiles) {
+      if (el.closest("form")) continue;
+      if (isDefaultTile(el)) {
+        el.remove();
+      } else if ((el.textContent || "").trim() && !/^\+\s*add$/i.test((el.textContent || "").trim())) {
+        userCount++;
+      }
+    }
+    const addBtns = Array.from(document.querySelectorAll("button, a")).filter(el =>
+      /^\+\s*add$/i.test((el.textContent || "").trim())
+    );
+    for (const btn of addBtns) {
+      btn.style.display = userCount > 0 ? "none" : "";
+    }
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", syncNewTab);
+  } else {
+    syncNewTab();
+  }
+  setTimeout(syncNewTab, 120);
+})();
+</script>
 </head>
 <body>
     <div class="ambient-bg" aria-hidden="true"></div>
