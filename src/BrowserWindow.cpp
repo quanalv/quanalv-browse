@@ -818,13 +818,31 @@ void BrowserWindow::closeEvent(QCloseEvent *event) {
         }
     }
     QMainWindow::closeEvent(event);
+}
+
 namespace {
 class BookmarksWebPage : public QWebEnginePage {
 public:
     BookmarksWebPage(QWebEngineProfile *profile,
                      std::function<void(const QUrl &)> onAction,
                      QObject *parent = nullptr)
-namespace {
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "bookmarks" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+
 class CookiesWebPage : public QWebEnginePage {
 public:
     CookiesWebPage(QWebEngineProfile *profile,
@@ -836,7 +854,6 @@ protected:
     bool acceptNavigationRequest(const QUrl &url,
                                  NavigationType type,
                                  bool isMainFrame) override {
-        if (url.scheme() == "qbrowse" && url.host() == "bookmarks" && url.path() != "/") {
         if (url.scheme() == "qbrowse" && url.host() == "cookies" && url.path() != "/") {
             if (m_onAction) { m_onAction(url); }
             return false;
@@ -853,10 +870,6 @@ void BrowserWindow::openBookmarksPage() {
     if (!m_tabs || !m_bookmarks) { return; }
     auto *view = new QWebEngineView(this);
     auto *page = new BookmarksWebPage(
-void BrowserWindow::openCookiesPage() {
-    if (!m_tabs || !m_cookies) { return; }
-    auto *view = new QWebEngineView(this);
-    auto *page = new CookiesWebPage(
         m_profile,
         [this, view](const QUrl &url) {
             if (url.path() == "/delete") {
@@ -904,6 +917,28 @@ void BrowserWindow::openCookiesPage() {
                             QUrl("qbrowse://bookmarks")
                         );
                     }
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Bookmarks");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(BookmarksPage::html(m_bookmarks->all()), QUrl("qbrowse://bookmarks"));
+}
+
+void BrowserWindow::openCookiesPage() {
+    if (!m_tabs || !m_cookies) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new CookiesWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/delete") {
+                QUrlQuery q(url);
                 const QString dom = QUrl::fromPercentEncoding(q.queryItemValue("domain").toUtf8());
                 m_cookies->deleteDomain(dom);
                 view->setHtml(
@@ -932,12 +967,10 @@ void BrowserWindow::openCookiesPage() {
         view
     );
     view->setPage(page);
-    const int tabIdx = m_tabs->addTab(view, "Bookmarks");
     const int tabIdx = m_tabs->addTab(view, "Cookies & Data");
     m_tabs->setCurrentIndex(tabIdx);
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
-    view->setHtml(BookmarksPage::html(m_bookmarks->all()), QUrl("qbrowse://bookmarks"));
     view->setHtml(CookieManager::html(m_cookies->domains()), QUrl("qbrowse://cookies"));
 }
