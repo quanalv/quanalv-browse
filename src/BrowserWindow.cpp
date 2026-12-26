@@ -1,5 +1,8 @@
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
+#include "SettingsPage.h"
+#include <QPainter>
+#include <QPixmap>
 #include "DownloadManager.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
@@ -123,7 +126,22 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     connect(downloadsBtn, &QToolButton::clicked, this, &BrowserWindow::openDownloadsPage);
     toolbar->addWidget(downloadsBtn);
 
+        auto *settingsBtn = new QToolButton(this);
+    settingsBtn->setToolTip("Settings (qbrowse://settings)");
+    settingsBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(Qt::white, 1.5));
+        p.drawEllipse(QRectF(5, 5, 6, 6));
+        p.drawEllipse(QRectF(2.5, 2.5, 11, 11));
+        settingsBtn->setIcon(QIcon(px));
+    }
+    connect(settingsBtn, &QToolButton::clicked, this, &BrowserWindow::openSettingsPage);
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(settingsBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
     m_bookmarksBar = addToolBar("Bookmarks");
@@ -597,4 +615,54 @@ void BrowserWindow::openDownloadsPage() {
     });
 
     refreshView();
+}
+namespace {
+class SettingsSavePage : public QWebEnginePage {
+public:
+    SettingsSavePage(QWebEngineProfile *profile,
+                     std::function<void(const QUrl &)> onSave,
+                     QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onSave(std::move(onSave)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "settings" && url.path() == "/save") {
+            if (m_onSave) { m_onSave(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onSave;
+};
+} // namespace
+
+void BrowserWindow::openSettingsPage() {
+    if (!m_tabs) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new SettingsSavePage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            QUrlQuery q(url);
+            BrowserSettings s = SettingsPage::load();
+            s.searchEngine = q.queryItemValue("engine");
+            s.startupUrl = q.queryItemValue("startup");
+            s.showBookmarksBar = q.hasQueryItem("bookmarks");
+            s.language = q.queryItemValue("lang") == "es" ? "es" : "en";
+            SettingsPage::save(s);
+            if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
+            view->setHtml(SettingsPage::html(s, true), QUrl("qbrowse://settings"));
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Settings");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
 }

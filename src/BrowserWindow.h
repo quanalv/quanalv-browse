@@ -24,6 +24,7 @@ private slots:
     void navigateFromAddressBar();
     void syncToolbarWithCurrentTab();
     void toggleDevTools();
+    void openSettingsPage();
     void openHistoryPage();
     void openDownloadsPage();
 

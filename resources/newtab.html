@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="es">
+<html lang="en-US">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nueva Pestaña</title>
+    <title>New Tab</title>
     <link rel="stylesheet" href="qrc:/newtab.css">
 </head>
 <body>
@@ -33,7 +33,7 @@
         </header>
 
         <section class="hero">
-            <h1 class="headline">¿Qué vamos a descubrir hoy?</h1>
+            <h1 class="headline">What are we discovering today?</h1>
 
             <form id="search-form" class="search-box" action="https://www.google.com/search" method="get">
                 <span class="search-icon" aria-hidden="true">
@@ -46,12 +46,12 @@
                     id="search-input"
                     type="text"
                     name="q"
-                    placeholder="Buscar en Google..."
+                    placeholder="Search Google..."
                     autocomplete="off"
                     autofocus
                 >
                 <kbd class="kbd-hint" title="Pulsa / para enfocar la búsqueda">/</kbd>
-                <button type="submit" class="search-submit">Buscar</button>
+                <button type="submit" class="search-submit">Search</button>
             </form>
         </section>
 
@@ -76,7 +76,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">Google</span>
-                        <span class="card-sub">Búsqueda web</span>
+                        <span class="card-sub">Web search</span>
                     </span>
                 </a>
 
@@ -88,7 +88,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">GitHub</span>
-                        <span class="card-sub">Código y repositorios</span>
+                        <span class="card-sub">Code & repositories</span>
                     </span>
                 </a>
 
@@ -101,7 +101,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">Wikipedia</span>
-                        <span class="card-sub">Enciclopedia libre</span>
+                        <span class="card-sub">Free encyclopedia</span>
                     </span>
                 </a>
 
@@ -115,7 +115,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">Qt 6 Docs</span>
-                        <span class="card-sub">Documentación C++</span>
+                        <span class="card-sub">C++ documentation</span>
                     </span>
                 </a>
 
@@ -129,7 +129,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">Debian</span>
-                        <span class="card-sub">Sistema y paquetes</span>
+                        <span class="card-sub">System & packages</span>
                     </span>
                 </a>
 
@@ -157,7 +157,7 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">Stack Overflow</span>
-                        <span class="card-sub">Preguntas técnicas</span>
+                        <span class="card-sub">Technical Q&A</span>
                     </span>
                 </a>
 
@@ -170,18 +170,18 @@
                     </span>
                     <span class="card-body">
                         <span class="card-title">YouTube</span>
-                        <span class="card-sub">Videos y tutoriales</span>
+                        <span class="card-sub">Videos & tutorials</span>
                     </span>
                 </a>
             </div>
         </section>
 
         <footer class="footer-hints">
-            <span><kbd>/</kbd> Enfocar búsqueda</span>
+            <span><kbd>/</kbd> Focus search</span>
             <span class="dot" aria-hidden="true">·</span>
             <span><kbd>F12</kbd> DevTools</span>
             <span class="dot" aria-hidden="true">·</span>
-            <span>Qt 6 Multiplataforma</span>
+            <span>Qt 6 Cross-platform</span>
         </footer>
     </main>
 
@@ -247,7 +247,7 @@
                 document.getElementById("clock-time").textContent = timeText;
 
                 try {
-                    const dateStr = now.toLocaleDateString("es", {
+                    const dateStr = now.toLocaleDateString("en-US", {
                         weekday: "long",
                         day: "numeric",
                         month: "long"
