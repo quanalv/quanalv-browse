@@ -1,6 +1,12 @@
 #include "TabWebPage.h"
 #include "SessionStore.h"
 #include <QCloseEvent>
+#include <QVBoxLayout>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include "PermissionStore.h"
+#include <QMessageBox>
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -39,6 +45,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         QWebEngineProfile::ForcePersistentCookies);
 
     m_bookmarks = new BookmarkStore(this);
+    m_permissions = new PermissionStore(this);
     m_history = new HistoryStore(this);
     m_downloads = new DownloadManager(this);
     connect(m_profile, &QWebEngineProfile::downloadRequested,
@@ -170,7 +177,12 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
     m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
-    setCentralWidget(m_tabs);
+        auto *centralHost = new QWidget(this);
+    auto *centralLayout = new QVBoxLayout(centralHost);
+    centralLayout->setContentsMargins(0, 0, 0, 0);
+    centralLayout->setSpacing(0);
+    centralLayout->addWidget(m_tabs, 1);
+    setCentralWidget(centralHost);
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
             this, &BrowserWindow::closeTab);
@@ -214,6 +226,74 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    connect(page, &QWebEnginePage::featurePermissionRequested, this,
+            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
+        if (PermissionStore::featureKey(feature).isEmpty()) {
+            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+            return;
+        }
+        bool remembered = false;
+        if (m_permissions && m_permissions->lookup(origin, feature, &remembered)) {
+            page->setFeaturePermission(
+                origin, feature,
+                remembered ? QWebEnginePage::PermissionGrantedByUser
+                           : QWebEnginePage::PermissionDeniedByUser);
+            return;
+        }
+        auto *bar = new QWidget(centralWidget());
+        bar->setStyleSheet(
+            "background: #F5F7FB; border-top: 1px solid #CBD5E1;"
+        );
+        auto *layout = new QHBoxLayout(bar);
+        layout->setContentsMargins(12, 7, 12, 7);
+        layout->setSpacing(8);
+        auto *row = bar;
+
+        auto *label = new QLabel(
+            QString("%1 wants to use %2").arg(origin.host(), PermissionStore::featureLabel(feature)),
+            row
+        );
+        label->setStyleSheet("color: #0B192C; font-size: 13px; font-weight: 600;");
+
+        auto *allowBtn = new QPushButton("Allow", row);
+        allowBtn->setStyleSheet(
+            "QPushButton { background: #102542; color: #FFFFFF; border: 1px solid #0B192C; "
+            "border-radius: 0px; padding: 5px 14px; font-size: 12px; font-weight: 600; }"
+            "QPushButton:hover { background: #1E3A5F; }"
+        );
+
+        auto *blockBtn = new QPushButton("Block", row);
+        blockBtn->setStyleSheet(
+            "QPushButton { background: #FFFFFF; color: #0B192C; border: 1px solid #94A3B8; "
+            "border-radius: 0px; padding: 5px 14px; font-size: 12px; font-weight: 600; }"
+            "QPushButton:hover { background: #E2E8F0; }"
+        );
+
+        layout->addWidget(label);
+        layout->addStretch();
+        layout->addWidget(blockBtn);
+        layout->addWidget(allowBtn);
+        if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
+            hostLayout->addWidget(bar);
+        }
+
+        auto finish = [this, bar, page, origin, feature](bool grant) {
+            if (m_permissions) {
+                m_permissions->save(origin, feature, grant);
+            }
+            page->setFeaturePermission(
+                origin, feature,
+                grant ? QWebEnginePage::PermissionGrantedByUser
+                      : QWebEnginePage::PermissionDeniedByUser
+            );
+            if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
+                hostLayout->removeWidget(bar);
+            }
+            bar->deleteLater();
+        };
+        connect(allowBtn, &QPushButton::clicked, bar, [finish]() { finish(true); });
+        connect(blockBtn, &QPushButton::clicked, bar, [finish]() { finish(false); });
+    });
 
     const int index = m_tabs->addTab(view, "New Tab");
     m_tabs->setCurrentIndex(index);
