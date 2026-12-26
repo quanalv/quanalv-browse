@@ -9,6 +9,7 @@
 #include <QWebEngineView>
 
 class BookmarkStore;
+class PermissionStore;
 class DownloadManager;
 class HistoryStore;
 
@@ -35,6 +36,7 @@ private:
 
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
+    PermissionStore *m_permissions = nullptr;
     HistoryStore *m_history = nullptr;
     DownloadManager *m_downloads = nullptr;
     QTabWidget *m_tabs = nullptr;
