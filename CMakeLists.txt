@@ -4,6 +4,7 @@ project(QuanalvBrowse VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_AUTOMOC ON)
+set(CMAKE_AUTORCC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Sql WebEngineCore WebEngineWidgets)
 
@@ -15,6 +16,13 @@ qt_add_executable(quanalv-browse
     src/BookmarkStore.cpp
     src/HistoryStore.h
     src/HistoryStore.cpp
+    src/DownloadManager.h
+    src/DownloadManager.cpp
+    src/NewTabPage.h
+    src/NewTabPage.cpp
+    src/Theme.h
+    src/Theme.cpp
+    resources/resources.qrc
 )
 
 target_link_libraries(quanalv-browse PRIVATE

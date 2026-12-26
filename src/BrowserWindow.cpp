@@ -1,20 +1,22 @@
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
-#include <QByteArray>
-#include <QIcon>
-#include <QPainter>
-#include <QPixmap>
-#include <QSize>
+#include "DownloadManager.h"
 #include "HistoryStore.h"
-#include <QMessageBox>
-#include <functional>
+#include "NewTabPage.h"
+#include "Theme.h"
 
 #include <QDir>
+#include <QIcon>
 #include <QKeySequence>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
 #include <QShortcut>
+#include <QSize>
 #include <QStandardPaths>
 #include <QUrlQuery>
 #include <QWebEnginePage>
+#include <functional>
 
 BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("Quanalv Browse");
@@ -32,16 +34,13 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
 
     m_bookmarks = new BookmarkStore(this);
     m_history = new HistoryStore(this);
+    m_downloads = new DownloadManager(this);
+    connect(m_profile, &QWebEngineProfile::downloadRequested,
+            m_downloads, &DownloadManager::handleDownload);
 
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
-    toolbar->setStyleSheet(
-        "QToolBar { background: #0B192C; spacing: 6px; padding: 6px; border: none; }"
-        "QToolButton { color: #FFFFFF; background: transparent; padding: 4px 8px; border-radius: 4px; }"
-        "QToolButton:hover { background: #1E3A5F; }"
-        "QLineEdit { background: #102542; color: #FFFFFF; border: 1px solid #2A4D7A; "
-        "border-radius: 4px; padding: 5px 8px; }"
-    );
+    toolbar->setStyleSheet(Theme::toolbarStyleSheet());
 
     auto *backBtn = new QToolButton(this);
     backBtn->setText("<");
@@ -70,6 +69,9 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_starBtn->setToolTip("Bookmark this page"); m_starBtn->setIconSize(QSize(16, 16));
     connect(m_starBtn, &QToolButton::clicked, this, [this]() {
         if (auto *v = currentView()) {
+            if (NewTabPage::isNewTabUrl(v->url())) {
+                return;
+            }
             m_bookmarks->toggle(v->title(), v->url());
             updateStarButton();
         }
@@ -94,7 +96,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         px.fill(Qt::transparent);
         QPainter p(&px);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(Qt::white, 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setPen(QPen(QColor("#1F2937"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
         p.drawEllipse(QRectF(2, 2, 12, 12));
         p.drawLine(QPointF(8, 5), QPointF(8, 8.2));
         p.drawLine(QPointF(8, 8.2), QPointF(10.5, 9.8));
@@ -102,12 +104,31 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     }
     connect(historyBtn, &QToolButton::clicked, this, &BrowserWindow::openHistoryPage);
     toolbar->addWidget(historyBtn);
+
+    auto *downloadsBtn = new QToolButton(this);
+    downloadsBtn->setToolTip("Downloads");
+    downloadsBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor("#1F2937"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawLine(QPointF(8, 2.5), QPointF(8, 10.5));
+        p.drawLine(QPointF(5, 7.8), QPointF(8, 10.8));
+        p.drawLine(QPointF(11, 7.8), QPointF(8, 10.8));
+        p.drawLine(QPointF(3, 13.5), QPointF(13, 13.5));
+        downloadsBtn->setIcon(QIcon(px));
+    }
+    connect(downloadsBtn, &QToolButton::clicked, this, &BrowserWindow::openDownloadsPage);
+    toolbar->addWidget(downloadsBtn);
+
     toolbar->addWidget(newTabBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
     m_bookmarksBar = addToolBar("Bookmarks");
     m_bookmarksBar->setMovable(false);
-    m_bookmarksBar->setStyleSheet(toolbar->styleSheet());
+    m_bookmarksBar->setStyleSheet(Theme::bookmarksBarStyleSheet());
 
     auto rebuildBookmarks = [this]() {
         m_bookmarksBar->clear();
@@ -127,6 +148,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     m_tabs = new QTabWidget(this);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
+    m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
     setCentralWidget(m_tabs);
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
@@ -161,15 +183,22 @@ void BrowserWindow::addNewTab(const QUrl &url) {
 
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) {
-            m_addressBar->setText(changedUrl.toString());
+            if (NewTabPage::isNewTabUrl(changedUrl)) {
+                m_addressBar->clear();
+            } else {
+                m_addressBar->setText(changedUrl.toString());
+            }
             updateStarButton();
         }
     });
 
     connect(view, &QWebEngineView::loadFinished, this, [this, view](bool ok) {
-        if (ok && m_history) m_history->record(view->title(), view->url());
+        if (ok && m_history && !NewTabPage::isNewTabUrl(view->url())) {
+            m_history->record(view->title(), view->url());
+        }
     });
-    view->setUrl(url);
+
+    view->setUrl(url.isEmpty() ? NewTabPage::url() : url);
 }
 
 void BrowserWindow::closeTab(int index) {
@@ -189,11 +218,21 @@ void BrowserWindow::navigateFromAddressBar() {
         openHistoryPage();
         return;
     }
-    const QUrl target = normalizeInput(raw);
-    if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0 &&
-        target.host().compare("history", Qt::CaseInsensitive) == 0) {
-        openHistoryPage();
+    if (raw.compare("qbrowse://downloads", Qt::CaseInsensitive) == 0 ||
+        raw.compare("qbrowse://downloads/", Qt::CaseInsensitive) == 0) {
+        openDownloadsPage();
         return;
+    }
+    const QUrl target = normalizeInput(raw);
+    if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0) {
+        if (target.host().compare("history", Qt::CaseInsensitive) == 0) {
+            openHistoryPage();
+            return;
+        }
+        if (target.host().compare("downloads", Qt::CaseInsensitive) == 0) {
+            openDownloadsPage();
+            return;
+        }
     }
     if (auto *view = currentView()) {
         view->setUrl(target);
@@ -202,7 +241,12 @@ void BrowserWindow::navigateFromAddressBar() {
 
 void BrowserWindow::syncToolbarWithCurrentTab() {
     if (auto *view = currentView()) {
-        m_addressBar->setText(view->url().toString());
+        const QUrl url = view->url();
+        if (NewTabPage::isNewTabUrl(url)) {
+            m_addressBar->clear();
+        } else {
+            m_addressBar->setText(url.toString());
+        }
         const QString title = view->title();
         setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
         if (m_devToolsView && m_devToolsView->isVisible()) {
@@ -237,7 +281,9 @@ void BrowserWindow::updateStarButton() {
         return;
     }
     auto *view = currentView();
-    const bool saved = view && m_bookmarks->isBookmarked(view->url());
+    const bool isNewTab = view && NewTabPage::isNewTabUrl(view->url());
+    m_starBtn->setEnabled(!isNewTab);
+    const bool saved = view && !isNewTab && m_bookmarks->isBookmarked(view->url());
     m_starBtn->setToolTip(saved ? "Remove bookmark" : "Bookmark this page");
     {
         QPixmap px(16, 16);
@@ -249,8 +295,9 @@ void BrowserWindow::updateStarButton() {
              << QPointF(11.1, 9.3) << QPointF(12.0, 13.9) << QPointF(8, 11.7)
              << QPointF(4.0, 13.9) << QPointF(4.9, 9.3) << QPointF(1.5, 6.2)
              << QPointF(6.1, 5.6);
-        p.setPen(QPen(Qt::white, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-        p.setBrush(saved ? QBrush(Qt::white) : QBrush(Qt::NoBrush));
+        const QColor strokeColor = isNewTab ? QColor("#9CA3AF") : (saved ? QColor("#2563EB") : QColor("#1F2937"));
+        p.setPen(QPen(strokeColor, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(saved ? QBrush(QColor("#2563EB")) : QBrush(Qt::NoBrush));
         p.drawPolygon(star);
         m_starBtn->setIcon(QIcon(px));
     }
@@ -263,7 +310,7 @@ QWebEngineView *BrowserWindow::currentView() const {
 QUrl BrowserWindow::normalizeInput(const QString &text) const {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
-        return QUrl("https://duckduckgo.com");
+        return QUrl("https://www.google.com");
     }
     if (trimmed.contains("://")) {
         return QUrl::fromUserInput(trimmed);
@@ -271,7 +318,7 @@ QUrl BrowserWindow::normalizeInput(const QString &text) const {
     if (!trimmed.contains(' ') && trimmed.contains('.')) {
         return QUrl::fromUserInput("https://" + trimmed);
     }
-    QUrl search("https://duckduckgo.com");
+    QUrl search("https://www.google.com/search");
     QUrlQuery query;
     query.addQueryItem("q", trimmed);
     search.setQuery(query);
@@ -472,4 +519,82 @@ void BrowserWindow::openHistoryPage() {
     });
 
     renderHistory(view);
+}
+
+namespace {
+class DownloadsPage : public QWebEnginePage {
+public:
+    DownloadsPage(QWebEngineProfile *profile,
+                  DownloadManager *manager,
+                  QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_manager(manager) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (m_manager && url.scheme() == "qbrowse" && url.host() == "downloads") {
+            const QString path = url.path();
+            const QUrlQuery q(url);
+            if (path == "/clear") {
+                m_manager->clearCompleted();
+                return false;
+            }
+            if (path == "/open-folder") {
+                m_manager->openDownloadsFolder();
+                return false;
+            }
+            if (path == "/open") {
+                m_manager->openFileById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
+            if (path == "/folder") {
+                m_manager->openFolderById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    DownloadManager *m_manager = nullptr;
+};
+} // namespace
+
+void BrowserWindow::openDownloadsPage() {
+    if (!m_downloads || !m_tabs) {
+        return;
+    }
+
+    auto *view = new QWebEngineView(this);
+    auto *page = new DownloadsPage(m_profile, m_downloads, view);
+    view->setPage(page);
+
+    const int tabIdx = m_tabs->addTab(view, "Downloads");
+    m_tabs->setCurrentIndex(tabIdx);
+
+    auto refreshView = [this, view]() {
+        view->setHtml(m_downloads->renderPageHtml(), QUrl("qbrowse://downloads"));
+    };
+
+    connect(m_downloads, &DownloadManager::downloadsChanged, view, refreshView);
+
+    connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
+        const int idx = m_tabs->indexOf(view);
+        if (idx >= 0) {
+            m_tabs->setTabText(idx, title.isEmpty() ? "Downloads" : title.left(24));
+        }
+        if (view == currentView()) {
+            setWindowTitle((title.isEmpty() ? "Downloads" : title) + " - Quanalv Browse");
+        }
+    });
+
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) {
+            m_addressBar->setText(changedUrl.toString());
+            updateStarButton();
+        }
+    });
+
+    refreshView();
 }
