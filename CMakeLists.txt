@@ -14,6 +14,8 @@ qt_add_executable(quanalv-browse
     src/BrowserWindow.cpp
     src/BookmarkStore.h
     src/BookmarkStore.cpp
+    src/ToolbarPolish.h
+    src/ToolbarPolish.cpp
     src/TabWebPage.h
     src/TabWebPage.cpp
     src/PermissionStore.h
