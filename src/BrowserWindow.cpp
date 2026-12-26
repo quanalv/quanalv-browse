@@ -7,6 +7,10 @@
 #include <QPushButton>
 #include "PermissionStore.h"
 #include <QMessageBox>
+#include "BookmarksPage.h"
+#include <QFile>
+#include <QFileDialog>
+#include <functional>
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -100,6 +104,23 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     toolbar->addWidget(forwardBtn);
     toolbar->addWidget(reloadBtn);
     toolbar->addWidget(m_addressBar);
+        auto *bookmarksMgrBtn = new QToolButton(this);
+    bookmarksMgrBtn->setToolTip("Bookmarks (qbrowse://bookmarks)");
+    bookmarksMgrBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPolygonF ribbon;
+        ribbon << QPointF(4, 2) << QPointF(12, 2) << QPointF(12, 14)
+               << QPointF(8, 10.8) << QPointF(4, 14);
+        p.setPen(QPen(QColor("#0B192C"), 1.5, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawPolygon(ribbon);
+        bookmarksMgrBtn->setIcon(QIcon(px));
+    }
+    connect(bookmarksMgrBtn, &QToolButton::clicked, this, &BrowserWindow::openBookmarksPage);
+    toolbar->addWidget(bookmarksMgrBtn);
     toolbar->addWidget(m_starBtn);
     auto *historyBtn = new QToolButton(this);
     historyBtn->setToolTip("History");
@@ -144,7 +165,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         px.fill(Qt::transparent);
         QPainter p(&px);
         p.setRenderHint(QPainter::Antialiasing);
-        p.setPen(QPen(Qt::white, 1.5));
+        p.setPen(QPen(QColor("#0B192C"), 1.5));
         p.drawEllipse(QRectF(5, 5, 6, 6));
         p.drawEllipse(QRectF(2.5, 2.5, 11, 11));
         settingsBtn->setIcon(QIcon(px));
@@ -339,6 +360,7 @@ void BrowserWindow::closeTab(int index) {
 }
 
 void BrowserWindow::navigateFromAddressBar() {
+    if (m_addressBar->text().trimmed().compare("qbrowse://bookmarks", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://bookmarks/", Qt::CaseInsensitive) == 0) { openBookmarksPage(); return; }
     const QString raw = m_addressBar->text().trimmed();
     if (raw.compare("qbrowse://history", Qt::CaseInsensitive) == 0 ||
         raw.compare("qbrowse://history/", Qt::CaseInsensitive) == 0) {
@@ -792,4 +814,91 @@ void BrowserWindow::closeEvent(QCloseEvent *event) {
         }
     }
     QMainWindow::closeEvent(event);
+namespace {
+class BookmarksWebPage : public QWebEnginePage {
+public:
+    BookmarksWebPage(QWebEngineProfile *profile,
+                     std::function<void(const QUrl &)> onAction,
+                     QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "bookmarks" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+} // namespace
+
+void BrowserWindow::openBookmarksPage() {
+    if (!m_tabs || !m_bookmarks) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new BookmarksWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/delete") {
+                QUrlQuery q(url);
+                const QUrl target(QUrl::fromPercentEncoding(q.queryItemValue("url").toUtf8()));
+                if (m_bookmarks->isBookmarked(target)) {
+                    m_bookmarks->toggle(QString(), target);
+                }
+                view->setHtml(BookmarksPage::html(m_bookmarks->all(), "Bookmark removed."), QUrl("qbrowse://bookmarks"));
+                return;
+            }
+            if (url.path() == "/import") {
+                const QString path = QFileDialog::getOpenFileName(
+                    this, "Import Bookmarks HTML", QString(), "HTML Files (*.html *.htm)"
+                );
+                if (!path.isEmpty()) {
+                    QFile f(path);
+                    if (f.open(QIODevice::ReadOnly)) {
+                        const auto items = BookmarksPage::parseNetscapeHtml(QString::fromUtf8(f.readAll()));
+                        int added = 0;
+                        for (const BookmarkItem &it : items) {
+                            if (!m_bookmarks->isBookmarked(it.url)) {
+                                m_bookmarks->toggle(it.title, it.url);
+                                added++;
+                            }
+                        }
+                        view->setHtml(
+                            BookmarksPage::html(m_bookmarks->all(), QString("Imported %1 bookmark(s).").arg(added)),
+                            QUrl("qbrowse://bookmarks")
+                        );
+                    }
+                }
+                return;
+            }
+            if (url.path() == "/export") {
+                const QString path = QFileDialog::getSaveFileName(
+                    this, "Export Bookmarks HTML", "quanalv-bookmarks.html", "HTML Files (*.html)"
+                );
+                if (!path.isEmpty()) {
+                    QFile f(path);
+                    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+                        f.write(BookmarksPage::exportNetscapeHtml(m_bookmarks->all()).toUtf8());
+                        view->setHtml(
+                            BookmarksPage::html(m_bookmarks->all(), "Bookmarks exported."),
+                            QUrl("qbrowse://bookmarks")
+                        );
+                    }
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Bookmarks");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(BookmarksPage::html(m_bookmarks->all()), QUrl("qbrowse://bookmarks"));
 }
