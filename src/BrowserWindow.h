@@ -18,7 +18,7 @@ class BrowserWindow : public QMainWindow {
     Q_OBJECT
 
 public:
-    explicit BrowserWindow(QWidget *parent = nullptr);
+    explicit BrowserWindow(bool incognito = false, QWidget *parent = nullptr);
 
 protected:
     void closeEvent(QCloseEvent *event) override;
@@ -40,6 +40,7 @@ private:
     QUrl normalizeInput(const QString &text) const;
     void updateStarButton();
 
+    bool m_incognito = false;
     QWebEngineProfile *m_profile = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
     PermissionStore *m_permissions = nullptr;

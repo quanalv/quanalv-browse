@@ -36,8 +36,8 @@
 #include <QWebEnginePage>
 #include <functional>
 
-BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
-    setWindowTitle("Quanalv Browse");
+BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
+    setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
 
     const QString dataDir =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -174,7 +174,23 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         settingsBtn->setIcon(QIcon(px));
     }
     connect(settingsBtn, &QToolButton::clicked, this, &BrowserWindow::openSettingsPage);
+        auto *privateBtn = new QToolButton(this);
+    privateBtn->setText("Private");
+    privateBtn->setToolTip("New Private Window (Ctrl+Shift+N)");
+    connect(privateBtn, &QToolButton::clicked, this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(privateBtn);
     toolbar->addWidget(settingsBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
@@ -217,7 +233,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         toggleDevTools();
     });
 
-    if (SettingsPage::load().restoreSession) {
+    if (!m_incognito && SettingsPage::load().restoreSession) {
         const SavedSession saved = SessionStore::load();
         if (!saved.tabs.isEmpty()) {
             for (const QUrl &tabUrl : saved.tabs) {
@@ -804,8 +820,8 @@ void BrowserWindow::openSettingsPage() {
     view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
 }
 void BrowserWindow::closeEvent(QCloseEvent *event) {
-    if (m_tabs) {
-        if (SettingsPage::load().restoreSession) {
+    if (!m_incognito && m_tabs) {
+        if (!m_incognito && SettingsPage::load().restoreSession) {
             QList<QUrl> urls;
             for (int i = 0; i < m_tabs->count(); ++i) {
                 if (auto *v = qobject_cast<QWebEngineView *>(m_tabs->widget(i))) {
