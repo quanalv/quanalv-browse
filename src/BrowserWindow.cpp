@@ -1,14 +1,21 @@
 #include "BrowserWindow.h"
 #include "BookmarkStore.h"
+#include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
 #include <QDir>
+#include <QIcon>
 #include <QKeySequence>
+#include <QMessageBox>
+#include <QPainter>
+#include <QPixmap>
 #include <QShortcut>
+#include <QSize>
 #include <QStandardPaths>
 #include <QUrlQuery>
 #include <QWebEnginePage>
+#include <functional>
 
 BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     setWindowTitle("Quanalv Browse");
@@ -25,6 +32,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
         QWebEngineProfile::ForcePersistentCookies);
 
     m_bookmarks = new BookmarkStore(this);
+    m_history = new HistoryStore(this);
 
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
@@ -54,7 +62,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
             this, &BrowserWindow::navigateFromAddressBar);
 
     m_starBtn = new QToolButton(this);
-    m_starBtn->setText("Star");
+    m_starBtn->setToolTip("Bookmark this page"); m_starBtn->setIconSize(QSize(16, 16));
     connect(m_starBtn, &QToolButton::clicked, this, [this]() {
         if (auto *v = currentView()) {
             if (NewTabPage::isNewTabUrl(v->url())) {
@@ -76,6 +84,22 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     toolbar->addWidget(reloadBtn);
     toolbar->addWidget(m_addressBar);
     toolbar->addWidget(m_starBtn);
+    auto *historyBtn = new QToolButton(this);
+    historyBtn->setToolTip("History");
+    historyBtn->setIconSize(QSize(16, 16));
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(QColor("#1F2937"), 1.6, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.drawEllipse(QRectF(2, 2, 12, 12));
+        p.drawLine(QPointF(8, 5), QPointF(8, 8.2));
+        p.drawLine(QPointF(8, 8.2), QPointF(10.5, 9.8));
+        historyBtn->setIcon(QIcon(px));
+    }
+    connect(historyBtn, &QToolButton::clicked, this, &BrowserWindow::openHistoryPage);
+    toolbar->addWidget(historyBtn);
     toolbar->addWidget(newTabBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
@@ -145,6 +169,12 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         }
     });
 
+    connect(view, &QWebEngineView::loadFinished, this, [this, view](bool ok) {
+        if (ok && m_history && !NewTabPage::isNewTabUrl(view->url())) {
+            m_history->record(view->title(), view->url());
+        }
+    });
+
     view->setUrl(url.isEmpty() ? NewTabPage::url() : url);
 }
 
@@ -159,8 +189,20 @@ void BrowserWindow::closeTab(int index) {
 }
 
 void BrowserWindow::navigateFromAddressBar() {
+    const QString raw = m_addressBar->text().trimmed();
+    if (raw.compare("qbrowse://history", Qt::CaseInsensitive) == 0 ||
+        raw.compare("qbrowse://history/", Qt::CaseInsensitive) == 0) {
+        openHistoryPage();
+        return;
+    }
+    const QUrl target = normalizeInput(raw);
+    if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0 &&
+        target.host().compare("history", Qt::CaseInsensitive) == 0) {
+        openHistoryPage();
+        return;
+    }
     if (auto *view = currentView()) {
-        view->setUrl(normalizeInput(m_addressBar->text()));
+        view->setUrl(target);
     }
 }
 
@@ -209,7 +251,23 @@ void BrowserWindow::updateStarButton() {
     const bool isNewTab = view && NewTabPage::isNewTabUrl(view->url());
     m_starBtn->setEnabled(!isNewTab);
     const bool saved = view && !isNewTab && m_bookmarks->isBookmarked(view->url());
-    m_starBtn->setText(saved ? "Starred" : "Star");
+    m_starBtn->setToolTip(saved ? "Remove bookmark" : "Bookmark this page");
+    {
+        QPixmap px(16, 16);
+        px.fill(Qt::transparent);
+        QPainter p(&px);
+        p.setRenderHint(QPainter::Antialiasing);
+        QPolygonF star;
+        star << QPointF(8, 1.5) << QPointF(9.9, 5.6) << QPointF(14.5, 6.2)
+             << QPointF(11.1, 9.3) << QPointF(12.0, 13.9) << QPointF(8, 11.7)
+             << QPointF(4.0, 13.9) << QPointF(4.9, 9.3) << QPointF(1.5, 6.2)
+             << QPointF(6.1, 5.6);
+        const QColor strokeColor = isNewTab ? QColor("#9CA3AF") : (saved ? QColor("#2563EB") : QColor("#1F2937"));
+        p.setPen(QPen(strokeColor, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        p.setBrush(saved ? QBrush(QColor("#2563EB")) : QBrush(Qt::NoBrush));
+        p.drawPolygon(star);
+        m_starBtn->setIcon(QIcon(px));
+    }
 }
 
 QWebEngineView *BrowserWindow::currentView() const {
@@ -232,4 +290,200 @@ QUrl BrowserWindow::normalizeInput(const QString &text) const {
     query.addQueryItem("q", trimmed);
     search.setQuery(query);
     return search;
+}
+
+namespace {
+class HistoryPage : public QWebEnginePage {
+public:
+    HistoryPage(QWebEngineProfile *profile,
+                std::function<void()> onClear,
+                QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onClear(std::move(onClear)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "history" && url.path() == "/clear") {
+            if (m_onClear) {
+                m_onClear();
+            }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void()> m_onClear;
+};
+} // namespace
+
+void BrowserWindow::openHistoryPage() {
+    if (!m_history || !m_tabs) {
+        return;
+    }
+
+    auto renderHistory = [this](QWebEngineView *view) {
+        const auto items = m_history->recent(500);
+        QString rows;
+        if (items.isEmpty()) {
+            rows = "<div class='empty'>Your browsing history appears here.</div>";
+        } else {
+            for (const HistoryItem &item : items) {
+                const QString safeTitle = item.title.toHtmlEscaped();
+                const QString safeUrl = item.url.toString().toHtmlEscaped();
+                const QString host = item.url.host().isEmpty()
+                    ? QStringLiteral("Page")
+                    : item.url.host().toHtmlEscaped();
+                const QString badge = host.left(1).toUpper();
+                rows += QString(
+                    "<a class='row' href='%1' data-search='%3 %1'>"
+                    "  <span class='badge'>%2</span>"
+                    "  <span class='title'>%3</span>"
+                    "  <span class='host'>%4</span>"
+                    "</a>"
+                ).arg(safeUrl, badge, safeTitle, host);
+            }
+        }
+
+        const QString html = QString(
+            "<!DOCTYPE html><html><head><meta charset='utf-8'>"
+            "<title>History</title>"
+            "<style>"
+            "* { box-sizing: border-box; border-radius: 0px !important; }"
+            "html, body { margin: 0; padding: 0; width: 100%; height: 100%; "
+            "  background: #F5F7FB; color: #0F172A; "
+            "  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; font-size: 14px; }"
+            ".app { display: flex; flex-direction: column; width: 100%; min-height: 100vh; }"
+            ".topbar { position: sticky; top: 0; z-index: 10; display: flex; align-items: center; "
+            "  height: 58px; background: #FFFFFF; border-bottom: 1px solid #D8E0EA; }"
+            ".brand { width: 248px; flex-shrink: 0; padding: 0 22px; "
+            "  font-size: 18px; font-weight: 700; color: #0B192C; letter-spacing: -0.01em; }"
+            ".search-wrap { flex: 1; padding: 0 24px; display: flex; align-items: center; }"
+            "#filter { width: 100%; max-width: 680px; height: 36px; padding: 0 12px; "
+            "  background: #F1F5F9; border: 1px solid #CBD5E1; color: #0F172A; "
+            "  font-size: 13px; outline: none; }"
+            "#filter:focus { background: #FFFFFF; border-color: #102542; }"
+            ".body { display: flex; flex: 1; width: 100%; }"
+            ".sidebar { width: 248px; flex-shrink: 0; background: #FFFFFF; "
+            "  border-right: 1px solid #D8E0EA; padding: 12px 0; "
+            "  display: flex; flex-direction: column; justify-content: space-between; }"
+            ".nav-item { display: block; padding: 11px 22px; text-decoration: none; "
+            "  color: #1E293B; font-size: 13px; font-weight: 600; "
+            "  border-left: 3px solid transparent; }"
+            ".nav-item:hover { background: #F1F5F9; }"
+            ".nav-item.active { background: #EBF3FE; color: #102542; border-left-color: #102542; }"
+            ".nav-danger { color: #991B1B; }"
+            ".nav-danger:hover { background: #FEF2F2; }"
+            ".side-note { padding: 14px 22px; border-top: 1px solid #E2E8F0; "
+            "  font-size: 11px; color: #475569; line-height: 1.45; }"
+            ".dot { display: inline-block; width: 7px; height: 7px; "
+            "  background: #16A34A; margin-right: 6px; vertical-align: middle; }"
+            ".main { flex: 1; min-width: 0; width: 100%; background: #FFFFFF; }"
+            ".list-head { display: flex; justify-content: space-between; align-items: center; "
+            "  padding: 12px 24px; background: #F8FAFC; border-bottom: 1px solid #E2E8F0; "
+            "  font-size: 12px; font-weight: 600; color: #475569; text-transform: uppercase; "
+            "  letter-spacing: 0.04em; }"
+            ".row { display: flex; align-items: center; gap: 14px; width: 100%; "
+            "  padding: 12px 24px; text-decoration: none; color: inherit; "
+            "  border-bottom: 1px solid #EEF2F6; }"
+            ".row:hover { background: #F1F5F9; }"
+            ".badge { width: 24px; height: 24px; flex-shrink: 0; display: flex; "
+            "  align-items: center; justify-content: center; background: #E2E8F0; "
+            "  color: #0B192C; font-size: 11px; font-weight: 700; }"
+            ".title { flex: 1; min-width: 0; font-size: 14px; font-weight: 500; "
+            "  color: #0F172A; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+            ".host { flex-shrink: 0; max-width: 280px; font-size: 12px; color: #64748B; "
+            "  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+            ".empty { padding: 48px 24px; color: #64748B; font-size: 14px; }"
+            "</style></head><body>"
+            "<div class='app'>"
+            "  <header class='topbar'>"
+            "    <div class='brand'>History</div>"
+            "    <div class='search-wrap'>"
+            "      <input id='filter' type='search' placeholder='Search history'>"
+            "    </div>"
+            "  </header>"
+            "  <div class='body'>"
+            "    <aside class='sidebar'>"
+            "      <nav>"
+            "        <a class='nav-item active' href='#all'>Quanalv Browse history</a>"
+            "        <a class='nav-item nav-danger' href='qbrowse://history/clear'>Delete browsing data</a>"
+            "      </nav>"
+            "    </aside>"
+            "    <main class='main'>"
+            "      <div class='list-head'><span>Visited pages</span><span id='count'>%1 item(s)</span></div>"
+            "      <div id='rows'>%2</div>"
+            "    </main>"
+            "  </div>"
+            "</div>"
+            "<script>"
+            "const input = document.getElementById('filter');"
+            "const rows = Array.from(document.querySelectorAll('#rows .row'));"
+            "const count = document.getElementById('count');"
+            "if (input) {"
+            "  input.addEventListener('input', () => {"
+            "    const q = input.value.trim().toLowerCase();"
+            "    let shown = 0;"
+            "    for (const r of rows) {"
+            "      const match = !q || (r.dataset.search || '').toLowerCase().includes(q);"
+            "      r.style.display = match ? 'flex' : 'none';"
+            "      if (match) shown++;"
+            "    }"
+            "    count.textContent = shown + ' item(s)';"
+            "  });"
+            "}"
+            "</script></body></html>"
+        ).arg(items.size()).arg(rows);
+
+        view->setHtml(html, QUrl("qbrowse://history"));
+    };
+
+    auto *view = new QWebEngineView(this);
+    auto *page = new HistoryPage(
+        m_profile,
+        [this, view, renderHistory]() {
+            const auto choice = QMessageBox::question(
+                this,
+                "Clear Browsing History",
+                "Are you sure you want to permanently remove all saved history from this device?",
+                QMessageBox::Yes | QMessageBox::No,
+                QMessageBox::No
+            );
+            if (choice == QMessageBox::Yes) {
+                m_history->clear();
+                renderHistory(view);
+            }
+        },
+        view
+    );
+    view->setPage(page);
+
+    const int tabIdx = m_tabs->addTab(view, "History");
+    m_tabs->setCurrentIndex(tabIdx);
+
+    connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
+        const int idx = m_tabs->indexOf(view);
+        if (idx >= 0) {
+            m_tabs->setTabText(idx, title.isEmpty() ? "History" : title.left(24));
+        }
+        if (view == currentView()) {
+            setWindowTitle((title.isEmpty() ? "History" : title) + " - Quanalv Browse");
+        }
+    });
+
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) {
+            m_addressBar->setText(changedUrl.toString());
+            updateStarButton();
+        }
+    });
+
+    connect(view, &QWebEngineView::loadFinished, this, [this, view](bool ok) {
+        if (ok && m_history) {
+            m_history->record(view->title(), view->url());
+        }
+    });
+
+    renderHistory(view);
 }
