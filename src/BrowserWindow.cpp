@@ -8,8 +8,8 @@
 #include <QUrlQuery>
 #include <QWebEnginePage>
 
-BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
-    setWindowTitle("Quanalv Browse");
+BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
+    setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
 
     const QString dataDir =
         QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
@@ -27,7 +27,7 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     auto *toolbar = addToolBar("Navigation");
     toolbar->setMovable(false);
     toolbar->setStyleSheet(
-        "QToolBar { background: #0B192C; spacing: 6px; padding: 6px; border: none; }"
+        "QToolBar { background: " + QString(m_incognito ? "#060E1A" : "#0B192C") + "; spacing: 6px; padding: 6px; border: none; }"
         "QToolButton { color: #FFFFFF; background: transparent; padding: 4px 8px; border-radius: 4px; }"
         "QToolButton:hover { background: #1E3A5F; }"
         "QLineEdit { background: #102542; color: #FFFFFF; border: 1px solid #2A4D7A; "
@@ -77,7 +77,25 @@ BrowserWindow::BrowserWindow(QWidget *parent) : QMainWindow(parent) {
     toolbar->addWidget(reloadBtn);
     toolbar->addWidget(m_addressBar);
     toolbar->addWidget(m_starBtn);
+        auto *privateBtn = new QToolButton(this);
+    privateBtn->setText("Private");
+    privateBtn->setToolTip("New Private Window (Ctrl+Shift+N)");
+    connect(privateBtn, &QToolButton::clicked, this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
+
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::SHIFT | Qt::Key_N), this, []() {
+        auto *win = new BrowserWindow(true);
+        win->setAttribute(Qt::WA_DeleteOnClose);
+        win->resize(1280, 800);
+        win->show();
+    });
+
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(privateBtn);
 
     addToolBarBreak(Qt::TopToolBarArea);
     m_bookmarksBar = addToolBar("Bookmarks");
@@ -130,7 +148,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
             m_tabs->setTabText(idx, title.isEmpty() ? "New Tab" : title.left(24));
         }
         if (view == currentView()) {
-            setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
+            setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + (m_incognito ? " - Quanalv Browse (Private)" : " - Quanalv Browse"));
         }
     });
 
@@ -164,7 +182,7 @@ void BrowserWindow::syncToolbarWithCurrentTab() {
     if (auto *view = currentView()) {
         m_addressBar->setText(view->url().toString());
         const QString title = view->title();
-        setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
+        setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + (m_incognito ? " - Quanalv Browse (Private)" : " - Quanalv Browse"));
         if (m_devToolsView && m_devToolsView->isVisible()) {
             view->page()->setDevToolsPage(m_devToolsView->page());
         }
