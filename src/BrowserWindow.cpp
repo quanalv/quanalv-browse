@@ -25,6 +25,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
+#include "FullscreenController.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
@@ -406,6 +407,13 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     centralLayout->addWidget(m_tabs, 1);
     setCentralWidget(centralHost);
 
+    m_fullscreen = new FullscreenController(
+        this,
+        m_profile,
+        {urlBand, actionBar, m_bookmarksBar, m_tabs->tabBar()},
+        this
+    );
+
     connect(m_tabs, &QTabWidget::tabCloseRequested,
             this, &BrowserWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged,
@@ -448,6 +456,9 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {
@@ -842,6 +853,9 @@ void BrowserWindow::openHistoryPage() {
         view
     );
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
 
     const int tabIdx = m_tabs->addTab(view, "History");
     m_tabs->setCurrentIndex(tabIdx);
@@ -920,6 +934,9 @@ void BrowserWindow::openDownloadsPage() {
     auto *view = new QWebEngineView(this);
     auto *page = new DownloadsPage(m_profile, m_downloads, view);
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
 
     const int tabIdx = m_tabs->addTab(view, "Downloads");
     m_tabs->setCurrentIndex(tabIdx);
@@ -994,6 +1011,9 @@ void BrowserWindow::openSettingsPage() {
         view
     );
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
     const int tabIdx = m_tabs->addTab(view, "Settings");
     m_tabs->setCurrentIndex(tabIdx);
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
@@ -1121,6 +1141,9 @@ void BrowserWindow::openBookmarksPage() {
         view
     );
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
     const int tabIdx = m_tabs->addTab(view, "Bookmarks");
     m_tabs->setCurrentIndex(tabIdx);
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
@@ -1165,6 +1188,9 @@ void BrowserWindow::openCookiesPage() {
         view
     );
     view->setPage(page);
+    if (m_fullscreen) {
+        m_fullscreen->attachView(view);
+    }
     const int tabIdx = m_tabs->addTab(view, "Cookies & Data");
     m_tabs->setCurrentIndex(tabIdx);
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {

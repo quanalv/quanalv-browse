@@ -12,6 +12,7 @@ class BookmarkStore;
 class PermissionStore;
 class CookieManager;
 class DownloadManager;
+class FullscreenController;
 class HistoryStore;
 
 class BrowserWindow : public QMainWindow {
@@ -51,5 +52,6 @@ private:
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
+    FullscreenController *m_fullscreen = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };
