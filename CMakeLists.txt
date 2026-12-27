@@ -49,3 +49,16 @@ target_link_libraries(quanalv-browse PRIVATE
 set_target_properties(quanalv-browse PROPERTIES
     WIN32_EXECUTABLE TRUE
 )
+
+if(UNIX AND NOT APPLE)
+    include(GNUInstallDirs)
+    install(TARGETS quanalv-browse
+        RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR}
+    )
+    install(FILES packaging/unix/quanalv-browse.desktop
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/applications
+    )
+    install(FILES packaging/unix/quanalv-browse.svg
+        DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
+    )
+endif()
