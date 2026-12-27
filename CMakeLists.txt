@@ -36,6 +36,8 @@ qt_add_executable(quanalv-browse
     src/DownloadManager.cpp
     src/DownloadStore.h
     src/DownloadStore.cpp
+    src/SecurityPrompts.h
+    src/SecurityPrompts.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h
