@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Quanalv Browse
+GenericName=Web Browser
+Comment=Lightweight cross-platform Qt 6 web browser
+Exec=quanalv-browse %U
+Icon=quanalv-browse
+Terminal=false
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+StartupNotify=true
+StartupWMClass=quanalv-browse
