@@ -12,6 +12,7 @@ class BookmarkStore;
 class PermissionStore;
 class CookieManager;
 class DownloadManager;
+class DownloadStore;
 class HistoryStore;
 
 class BrowserWindow : public QMainWindow {
@@ -47,6 +48,7 @@ private:
     CookieManager *m_cookies = nullptr;
     HistoryStore *m_history = nullptr;
     DownloadManager *m_downloads = nullptr;
+    DownloadStore *m_downloadStore = nullptr;
     QTabWidget *m_tabs = nullptr;
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;

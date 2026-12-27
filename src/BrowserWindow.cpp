@@ -25,6 +25,7 @@
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
+#include "DownloadStore.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
@@ -404,6 +405,13 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     centralLayout->addWidget(m_bookmarksBar);
     centralLayout->addWidget(loadBar);
     centralLayout->addWidget(m_tabs, 1);
+    m_downloadStore = new DownloadStore(
+        m_downloads,
+        [this]() { openDownloadsPage(); },
+        centralHost,
+        this
+    );
+    centralLayout->addWidget(m_downloadStore->barWidget());
     setCentralWidget(centralHost);
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
@@ -895,6 +903,14 @@ protected:
                 m_manager->openDownloadsFolder();
                 return false;
             }
+            if (path == "/pause") {
+                m_manager->togglePauseById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
+            if (path == "/cancel") {
+                m_manager->cancelById(q.queryItemValue("id").toLongLong());
+                return false;
+            }
             if (path == "/open") {
                 m_manager->openFileById(q.queryItemValue("id").toLongLong());
                 return false;
@@ -925,7 +941,10 @@ void BrowserWindow::openDownloadsPage() {
     m_tabs->setCurrentIndex(tabIdx);
 
     auto refreshView = [this, view]() {
-        view->setHtml(m_downloads->renderPageHtml(), QUrl("qbrowse://downloads"));
+        const QString html = m_downloadStore
+            ? m_downloadStore->renderFullPageHtml()
+            : m_downloads->renderPageHtml();
+        view->setHtml(html, QUrl("qbrowse://downloads"));
     };
 
     connect(m_downloads, &DownloadManager::downloadsChanged, view, refreshView);
