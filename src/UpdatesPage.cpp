@@ -114,9 +114,43 @@ bool UpdatesPage::launchSelfUpdate(const QString &repoPath, QString *errorOut) {
         {"-NoProfile", "-ExecutionPolicy", "Bypass", "-File", scriptPath}
     );
 #else
-    Q_UNUSED(repoPath);
-    if (errorOut) { *errorOut = "Automatic updates are currently set up for Windows."; }
-    return false;
+    const QString tempDir = QStandardPaths::writableLocation(QStandardPaths::TempLocation);
+    QDir().mkpath(tempDir);
+    const QString scriptPath = tempDir + "/quanalv-browse-update.sh";
+    const QString installDir = QCoreApplication::applicationDirPath();
+    const QString configDir =
+        QStandardPaths::writableLocation(QStandardPaths::ConfigLocation) + "/Quanalv";
+    QDir().mkpath(configDir);
+    const QString confFile = configDir + "/Quanalv Browse.conf";
+
+    const QString script = QString(
+        "#!/bin/sh\n"
+        "set -e\n"
+        "sleep 1\n"
+        "pkill -x quanalv-browse 2>/dev/null || true\n"
+        "cd '%1'\n"
+        "git checkout main\n"
+        "git pull origin main\n"
+        "cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release\n"
+        "cmake --build build\n"
+        "mkdir -p '%2/resources'\n"
+        "cp -f build/quanalv-browse '%2/quanalv-browse'\n"
+        "[ -f resources/newtab.html ] && cp -f resources/newtab.html '%2/resources/newtab.html' || true\n"
+        "[ -f resources/update-notes.txt ] && cp -f resources/update-notes.txt '%2/resources/update-notes.txt' || true\n"
+        "printf '[updates]\\njustUpdated=1\\n' > '%3'\n"
+        "nohup '%2/quanalv-browse' >/dev/null 2>&1 &\n"
+    ).arg(repoPath, installDir, confFile);
+
+    QFile file(scriptPath);
+    if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
+        if (errorOut) { *errorOut = "Could not start the update helper."; }
+        return false;
+    }
+    file.write(script.toUtf8());
+    file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
+    file.close();
+
+    return QProcess::startDetached("/bin/sh", {scriptPath});
 #endif
 }
 
