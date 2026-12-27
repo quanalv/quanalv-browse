@@ -136,12 +136,14 @@ void DownloadManager::handleDownload(QWebEngineDownloadRequest *download) {
 
     m_items.prepend(entry);
     const qint64 entryId = entry.id;
+    m_activeRequests.insert(entryId, download);
 
     auto syncProgress = [this, download, entryId]() {
         for (DownloadItem &item : m_items) {
             if (item.id == entryId) {
                 item.receivedBytes = download->receivedBytes();
                 item.totalBytes = download->totalBytes();
+                item.isPaused = download->isPaused();
                 break;
             }
         }
@@ -150,21 +152,29 @@ void DownloadManager::handleDownload(QWebEngineDownloadRequest *download) {
 
     connect(download, &QWebEngineDownloadRequest::receivedBytesChanged, this, syncProgress);
     connect(download, &QWebEngineDownloadRequest::totalBytesChanged, this, syncProgress);
+    connect(download, &QWebEngineDownloadRequest::isPausedChanged, this, syncProgress);
     connect(download, &QWebEngineDownloadRequest::stateChanged,
             this, [this, download, entryId](QWebEngineDownloadRequest::DownloadState state) {
         for (DownloadItem &item : m_items) {
             if (item.id == entryId) {
                 item.receivedBytes = download->receivedBytes();
                 item.totalBytes = download->totalBytes();
+                item.isPaused = download->isPaused();
                 switch (state) {
                 case QWebEngineDownloadRequest::DownloadCompleted:
                     item.status = QStringLiteral("completed");
+                    item.isPaused = false;
+                    m_activeRequests.remove(entryId);
                     break;
                 case QWebEngineDownloadRequest::DownloadCancelled:
                     item.status = QStringLiteral("cancelled");
+                    item.isPaused = false;
+                    m_activeRequests.remove(entryId);
                     break;
                 case QWebEngineDownloadRequest::DownloadInterrupted:
                     item.status = QStringLiteral("interrupted");
+                    item.isPaused = false;
+                    m_activeRequests.remove(entryId);
                     break;
                 default:
                     item.status = QStringLiteral("in_progress");
@@ -211,6 +221,34 @@ void DownloadManager::clearCompleted() {
         query.exec("DELETE FROM downloads WHERE status != 'in_progress'");
     }
     emit downloadsChanged();
+}
+
+void DownloadManager::togglePauseById(qint64 id) {
+    auto it = m_activeRequests.find(id);
+    if (it == m_activeRequests.end() || !it.value()) {
+        return;
+    }
+    QWebEngineDownloadRequest *req = it.value();
+    if (req->isPaused()) {
+        req->resume();
+    } else {
+        req->pause();
+    }
+    for (DownloadItem &item : m_items) {
+        if (item.id == id) {
+            item.isPaused = req->isPaused();
+            break;
+        }
+    }
+    emit downloadsChanged();
+}
+
+void DownloadManager::cancelById(qint64 id) {
+    auto it = m_activeRequests.find(id);
+    if (it == m_activeRequests.end() || !it.value()) {
+        return;
+    }
+    it.value()->cancel();
 }
 
 void DownloadManager::openFileById(qint64 id) const {

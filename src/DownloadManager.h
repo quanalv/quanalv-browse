@@ -1,6 +1,8 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
+#include <QPointer>
 #include <QSqlDatabase>
 #include <QString>
 #include <QUrl>
@@ -16,6 +18,7 @@ struct DownloadItem {
     qint64 receivedBytes = 0;
     qint64 totalBytes = 0;
     QString status; // "in_progress", "completed", "cancelled", "interrupted"
+    bool isPaused = false;
 };
 
 // Portable SQLite-backed download manager and qbrowse://downloads HTML renderer.
@@ -29,6 +32,8 @@ public:
     void handleDownload(QWebEngineDownloadRequest *download);
     QVector<DownloadItem> items() const;
     void clearCompleted();
+    void togglePauseById(qint64 id);
+    void cancelById(qint64 id);
     void openFileById(qint64 id) const;
     void openFolderById(qint64 id) const;
     void openDownloadsFolder() const;
@@ -46,4 +51,5 @@ private:
     QSqlDatabase m_db;
     QString m_connectionName;
     QVector<DownloadItem> m_items;
+    QHash<qint64, QPointer<QWebEngineDownloadRequest>> m_activeRequests;
 };
