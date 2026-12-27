@@ -30,6 +30,7 @@
 #include <QPixmap>
 #include "DownloadManager.h"
 #include "DownloadStore.h"
+#include "CrashPage.h"
 #include "HistoryStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
@@ -475,6 +476,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    CrashPage::attach(view, page);
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {

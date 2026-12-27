@@ -14,9 +14,15 @@ public:
     static bool blockPopupsEnabled();
     static void setBlockPopupsEnabled(bool enabled);
 
+    void setNavigationInterceptor(std::function<bool(const QUrl &)> interceptor);
+
 protected:
     QWebEnginePage *createWindow(WebWindowType type) override;
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override;
 
 private:
     std::function<QWebEnginePage *(bool switchToTab)> m_createTabPage;
+    std::function<bool(const QUrl &)> m_navInterceptor;
 };
