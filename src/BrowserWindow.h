@@ -13,6 +13,7 @@ class PermissionStore;
 class CookieManager;
 class DownloadManager;
 class HistoryStore;
+class TabShortcuts;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -51,5 +52,6 @@ private:
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
+    TabShortcuts *m_tabShortcuts = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };

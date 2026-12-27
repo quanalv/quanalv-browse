@@ -26,6 +26,7 @@
 #include <QPixmap>
 #include "DownloadManager.h"
 #include "HistoryStore.h"
+#include "TabShortcuts.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -388,17 +389,6 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     );
     loadBar->hide();
 
-    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this, [this]() { addNewTab(); });
-    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), this, [this]() {
-        if (!m_tabs || m_tabs->count() == 0) { return; }
-        const int idx = m_tabs->currentIndex();
-        if (m_tabs->count() == 1) { addNewTab(); }
-        if (QWidget *w = m_tabs->widget(idx)) {
-            m_tabs->removeTab(idx);
-            w->deleteLater();
-        }
-    });
-
     centralLayout->addWidget(urlBand);
     centralLayout->addWidget(actionBar);
     centralLayout->addWidget(m_bookmarksBar);
@@ -410,6 +400,15 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
             this, &BrowserWindow::closeTab);
     connect(m_tabs, &QTabWidget::currentChanged,
             this, &BrowserWindow::syncToolbarWithCurrentTab);
+
+    m_tabShortcuts = new TabShortcuts(
+        this,
+        m_tabs,
+        m_addressBar,
+        [this](const QUrl &url) { addNewTab(url); },
+        [this](int idx) { closeTab(idx); },
+        this
+    );
 
     new QShortcut(QKeySequence(Qt::Key_F12), this, [this]() {
         toggleDevTools();
@@ -556,6 +555,11 @@ void BrowserWindow::closeTab(int index) {
         return;
     }
     QWidget *widget = m_tabs->widget(index);
+    if (auto *view = qobject_cast<QWebEngineView *>(widget)) {
+        if (m_tabShortcuts) {
+            m_tabShortcuts->recordClosedTab(view->url());
+        }
+    }
     m_tabs->removeTab(index);
     delete widget;
 }
