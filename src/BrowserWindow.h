@@ -14,6 +14,7 @@ class CookieManager;
 class DownloadManager;
 class DownloadStore;
 class HistoryStore;
+class OmniboxPopup;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -52,6 +53,7 @@ private:
     DownloadStore *m_downloadStore = nullptr;
     QTabWidget *m_tabs = nullptr;
     QLineEdit *m_addressBar = nullptr;
+    OmniboxPopup *m_omniboxPopup = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
