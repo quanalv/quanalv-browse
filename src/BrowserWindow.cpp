@@ -26,6 +26,7 @@
 #include <QPixmap>
 #include "DownloadManager.h"
 #include "HistoryStore.h"
+#include "WebContextMenu.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -448,6 +449,17 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    WebContextMenu::attach(
+        view,
+        [this](const QUrl &linkUrl) { addNewTab(linkUrl); },
+        [this]() {
+            if (!m_devToolsView || !m_devToolsView->isVisible()) {
+                toggleDevTools();
+            } else {
+                m_devToolsView->raise();
+            }
+        }
+    );
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {
