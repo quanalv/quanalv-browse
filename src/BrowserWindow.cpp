@@ -1,3 +1,7 @@
+#include <QSettings>
+#include <QTimer>
+#include "UpdatesPage.h"
+#include <QCoreApplication>
 #include "ToolbarPolish.h"
 #include <QTabBar>
 #include <QStyle>
@@ -412,7 +416,21 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
         this
     );
     centralLayout->addWidget(m_downloadStore->barWidget());
-    setCentralWidget(centralHost);
+        setCentralWidget(centralHost);
+    QTimer::singleShot(0, this, [this]() {
+        QString updatedHtml;
+        if (UpdatesPage::consumeCompletedUpdate(&updatedHtml) && m_tabs) {
+            auto *doneView = new QWebEngineView(this);
+            doneView->setPage(new QWebEnginePage(m_profile, doneView));
+            const int doneIdx = m_tabs->addTab(doneView, "Update Complete");
+            m_tabs->setCurrentIndex(doneIdx);
+            if (m_addressBar) {
+                m_addressBar->setText("qbrowse://updates");
+            }
+            doneView->setHtml(updatedHtml, QUrl("qbrowse://updates"));
+        }
+    });
+
 
     connect(m_tabs, &QTabWidget::tabCloseRequested,
             this, &BrowserWindow::closeTab);
@@ -569,6 +587,7 @@ void BrowserWindow::closeTab(int index) {
 }
 
 void BrowserWindow::navigateFromAddressBar() {
+    if (m_addressBar->text().trimmed().compare("qbrowse://updates", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://updates/", Qt::CaseInsensitive) == 0) { openUpdatesPage(); return; }
     if (m_addressBar->text().trimmed().compare("qbrowse://bookmarks", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://bookmarks/", Qt::CaseInsensitive) == 0) { openBookmarksPage(); return; }
     if (m_addressBar->text().trimmed().compare("qbrowse://cookies", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://cookies/", Qt::CaseInsensitive) == 0) { openCookiesPage(); return; }
     const QString raw = m_addressBar->text().trimmed();
@@ -1190,4 +1209,73 @@ void BrowserWindow::openCookiesPage() {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
     view->setHtml(CookieManager::html(m_cookies->domains()), QUrl("qbrowse://cookies"));
+}
+
+namespace {
+class UpdatesWebPage : public QWebEnginePage {
+public:
+    UpdatesWebPage(QWebEngineProfile *profile,
+                   std::function<void(const QUrl &)> onAction,
+                   QObject *parent = nullptr)
+        : QWebEnginePage(profile, parent), m_onAction(std::move(onAction)) {}
+
+protected:
+    bool acceptNavigationRequest(const QUrl &url,
+                                 NavigationType type,
+                                 bool isMainFrame) override {
+        if (url.scheme() == "qbrowse" && url.host() == "updates" && url.path() != "/") {
+            if (m_onAction) { m_onAction(url); }
+            return false;
+        }
+        return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
+    }
+
+private:
+    std::function<void(const QUrl &)> m_onAction;
+};
+} // namespace
+
+void BrowserWindow::openUpdatesPage() {
+    if (!m_tabs) { return; }
+    auto *view = new QWebEngineView(this);
+    auto *page = new UpdatesWebPage(
+        m_profile,
+        [this, view](const QUrl &url) {
+            if (url.path() == "/check") {
+                view->setHtml(UpdatesPage::html(UpdatesPage::check(), "Checked origin/main."), QUrl("qbrowse://updates"));
+                return;
+            }
+            if (url.path() == "/install") {
+                const UpdateStatus status = UpdatesPage::check();
+                QString err;
+                                {
+                    QSettings store;
+                    store.setValue("updates/updatedFrom", status.localCommit);
+                    store.sync();
+                }
+                                {
+                    QSettings store;
+                    store.setValue("updates/updatedFrom", status.localCommit);
+                    store.sync();
+                }
+                if (UpdatesPage::launchSelfUpdate(status.repoPath, &err)) {
+                    view->setHtml(
+                        UpdatesPage::html(status, "Updater started — closing to rebuild and relaunch..."),
+                        QUrl("qbrowse://updates")
+                    );
+                    QTimer::singleShot(400, this, []() { QCoreApplication::quit(); });
+                } else {
+                    view->setHtml(UpdatesPage::html(status, err), QUrl("qbrowse://updates"));
+                }
+            }
+        },
+        view
+    );
+    view->setPage(page);
+    const int tabIdx = m_tabs->addTab(view, "Updates");
+    m_tabs->setCurrentIndex(tabIdx);
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
+    });
+    view->setHtml(UpdatesPage::html(UpdatesPage::check()), QUrl("qbrowse://updates"));
 }

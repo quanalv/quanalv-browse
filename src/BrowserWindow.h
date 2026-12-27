@@ -33,6 +33,7 @@ private slots:
     void openBookmarksPage();
     void openCookiesPage();
     void openSettingsPage();
+    void openUpdatesPage();
     void openHistoryPage();
     void openDownloadsPage();
 

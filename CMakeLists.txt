@@ -26,6 +26,8 @@ qt_add_executable(quanalv-browse
     src/CookieManager.cpp
     src/SettingsPage.h
     src/SettingsPage.cpp
+    src/UpdatesPage.h
+    src/UpdatesPage.cpp
     src/SessionStore.h
     src/SessionStore.cpp
     src/HistoryStore.h

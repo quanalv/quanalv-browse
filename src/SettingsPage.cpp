@@ -83,7 +83,7 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "<div class='app'>"
         "  <header class='topbar'><div class='brand'>Settings</div></header>"
         "  <div class='body'>"
-        "    <aside class='sidebar'><a class='nav-item' href='#general'>General</a></aside>"
+        "    <aside class='sidebar'><a class='nav-item' href='#general'>General</a><a class='nav-item' href='qbrowse://updates'>Updates</a></aside>"
         "    <main class='main'>%1"
         "      <form action='qbrowse://settings/save' method='get'>"
         "        <div class='section-head'>Search &amp; Startup</div>"
