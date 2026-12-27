@@ -1,3 +1,1 @@
-Quanalv Browse has been updated to the latest version.
-
-Workers: replace this text in resources/update-notes.txt with a short plain-English summary of what changed in this update.
+Press Ctrl+L at any time to jump straight to the address bar and highlight the current URL so you can type a new address or search right away.

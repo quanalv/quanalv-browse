@@ -394,6 +394,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     loadBar->hide();
 
     new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_T), this, [this]() { addNewTab(); });
+    new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_L), this, [this]() { if (m_addressBar) { m_addressBar->setFocus(); m_addressBar->selectAll(); } });
     new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_W), this, [this]() {
         if (!m_tabs || m_tabs->count() == 0) { return; }
         const int idx = m_tabs->currentIndex();
