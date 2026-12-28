@@ -14,6 +14,7 @@ class CookieManager;
 class DownloadManager;
 class DownloadStore;
 class HistoryStore;
+class PrintHelper;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -54,5 +55,6 @@ private:
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
+    PrintHelper *m_printHelper = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };
