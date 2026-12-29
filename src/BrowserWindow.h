@@ -14,6 +14,7 @@ class CookieManager;
 class DownloadManager;
 class DownloadStore;
 class HistoryStore;
+class PasswordStore;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -36,6 +37,7 @@ private slots:
     void openUpdatesPage();
     void openHistoryPage();
     void openDownloadsPage();
+    void openPasswordsPage();
 
 private:
     QWebEngineView *currentView() const;
@@ -50,6 +52,7 @@ private:
     HistoryStore *m_history = nullptr;
     DownloadManager *m_downloads = nullptr;
     DownloadStore *m_downloadStore = nullptr;
+    PasswordStore *m_passwords = nullptr;
     QTabWidget *m_tabs = nullptr;
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;

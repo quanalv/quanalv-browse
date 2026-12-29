@@ -31,6 +31,7 @@
 #include "DownloadManager.h"
 #include "DownloadStore.h"
 #include "HistoryStore.h"
+#include "PasswordStore.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -65,6 +66,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_permissions = new PermissionStore(this);
     m_cookies = new CookieManager(m_profile, m_profile && m_profile->isOffTheRecord(), this);
     m_history = new HistoryStore(this);
+    m_passwords = new PasswordStore(m_incognito, this);
     m_downloads = new DownloadManager(this);
     connect(m_profile, &QWebEngineProfile::downloadRequested,
             m_downloads, &DownloadManager::handleDownload);
@@ -201,6 +203,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
         win->show();
     });
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(m_passwords->createToolbarButton(this, [this]() { openPasswordsPage(); }));
     toolbar->addWidget(privateBtn);
     toolbar->addWidget(settingsBtn);
 
@@ -475,6 +478,9 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    if (m_passwords) {
+        m_passwords->attachView(view, centralWidget());
+    }
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {
@@ -602,6 +608,11 @@ void BrowserWindow::navigateFromAddressBar() {
         openDownloadsPage();
         return;
     }
+    if (raw.compare("qbrowse://passwords", Qt::CaseInsensitive) == 0 ||
+        raw.compare("qbrowse://passwords/", Qt::CaseInsensitive) == 0) {
+        openPasswordsPage();
+        return;
+    }
     const QUrl target = normalizeInput(raw);
     if (target.scheme().compare("qbrowse", Qt::CaseInsensitive) == 0) {
         if (target.host().compare("history", Qt::CaseInsensitive) == 0) {
@@ -610,6 +621,10 @@ void BrowserWindow::navigateFromAddressBar() {
         }
         if (target.host().compare("downloads", Qt::CaseInsensitive) == 0) {
             openDownloadsPage();
+            return;
+        }
+        if (target.host().compare("passwords", Qt::CaseInsensitive) == 0) {
+            openPasswordsPage();
             return;
         }
     }
@@ -1279,4 +1294,30 @@ void BrowserWindow::openUpdatesPage() {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
     view->setHtml(UpdatesPage::html(UpdatesPage::check()), QUrl("qbrowse://updates"));
+}
+
+void BrowserWindow::openPasswordsPage() {
+    if (!m_passwords || !m_tabs) {
+        return;
+    }
+
+    auto *view = new QWebEngineView(this);
+    auto refreshView = [this, view]() {
+        view->setHtml(m_passwords->renderPageHtml(), QUrl("qbrowse://passwords"));
+    };
+
+    QWebEnginePage *page = m_passwords->createManagementPage(m_profile, this, refreshView, view);
+    view->setPage(page);
+
+    const int tabIdx = m_tabs->addTab(view, "Passwords");
+    m_tabs->setCurrentIndex(tabIdx);
+
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
+        if (view == currentView()) {
+            m_addressBar->setText(changedUrl.toString());
+            updateStarButton();
+        }
+    });
+
+    refreshView();
 }
