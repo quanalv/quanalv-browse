@@ -8,6 +8,7 @@
 #include <QWebEngineProfile>
 #include <QWebEngineView>
 
+class AdBlocker;
 class BookmarkStore;
 class PermissionStore;
 class CookieManager;
@@ -44,6 +45,7 @@ private:
 
     bool m_incognito = false;
     QWebEngineProfile *m_profile = nullptr;
+    AdBlocker *m_adBlocker = nullptr;
     BookmarkStore *m_bookmarks = nullptr;
     PermissionStore *m_permissions = nullptr;
     CookieManager *m_cookies = nullptr;
