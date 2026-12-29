@@ -31,6 +31,7 @@
 #include "DownloadManager.h"
 #include "DownloadStore.h"
 #include "HistoryStore.h"
+#include "TabAudioController.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -546,6 +547,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
 
     const int index = m_tabs->addTab(view, "New Tab");
     m_tabs->setCurrentIndex(index);
+    TabAudioController::attach(m_tabs, view);
 
     connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
         const int idx = m_tabs->indexOf(view);
