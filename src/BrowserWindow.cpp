@@ -31,6 +31,7 @@
 #include "DownloadManager.h"
 #include "DownloadStore.h"
 #include "HistoryStore.h"
+#include "TabPinManager.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -438,6 +439,8 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     connect(m_tabs, &QTabWidget::currentChanged,
             this, &BrowserWindow::syncToolbarWithCurrentTab);
 
+    m_tabPinManager = new TabPinManager(m_tabs, this);
+
     new QShortcut(QKeySequence(Qt::Key_F12), this, [this]() {
         toggleDevTools();
     });
@@ -548,9 +551,13 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     m_tabs->setCurrentIndex(index);
 
     connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
-        const int idx = m_tabs->indexOf(view);
-        if (idx >= 0) {
-            m_tabs->setTabText(idx, title.isEmpty() ? "New Tab" : title.left(24));
+        if (m_tabPinManager) {
+            m_tabPinManager->applyTitleForWidget(view, title);
+        } else {
+            const int idx = m_tabs->indexOf(view);
+            if (idx >= 0) {
+                m_tabs->setTabText(idx, title.isEmpty() ? "New Tab" : title.left(24));
+            }
         }
         if (view == currentView()) {
             setWindowTitle(title.isEmpty() ? "Quanalv Browse" : title + " - Quanalv Browse");
@@ -578,6 +585,9 @@ void BrowserWindow::addNewTab(const QUrl &url) {
 }
 
 void BrowserWindow::closeTab(int index) {
+    if (m_tabPinManager && m_tabPinManager->isPinned(index)) {
+        return;
+    }
     if (m_tabs->count() <= 1) {
         close();
         return;
