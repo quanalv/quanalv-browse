@@ -5,7 +5,10 @@
 #include <QString>
 #include <QUrl>
 #include <QVector>
-#include <QWebEnginePage>
+#include <QWebEnginePermission>
+
+class QWebEnginePage;
+class QWidget;
 
 struct PermissionEntry {
     QString origin;
@@ -20,11 +23,15 @@ public:
     explicit PermissionStore(QObject *parent = nullptr);
     ~PermissionStore() override;
 
-    static QString featureKey(QWebEnginePage::Feature feature);
-    static QString featureLabel(QWebEnginePage::Feature feature);
+    static QString normalizeOrigin(const QUrl &origin);
+    static QString featureKey(QWebEnginePermission::PermissionType type);
+    static QString featureLabel(QWebEnginePermission::PermissionType type);
+    static void showSitePermissionsDialog(QWidget *parent,
+                                          QWebEnginePage *page,
+                                          PermissionStore *store);
 
-    bool lookup(const QUrl &origin, QWebEnginePage::Feature feature, bool *outGranted) const;
-    void save(const QUrl &origin, QWebEnginePage::Feature feature, bool granted);
+    bool lookup(const QUrl &origin, QWebEnginePermission::PermissionType type, bool *outGranted) const;
+    void save(const QUrl &origin, QWebEnginePermission::PermissionType type, bool granted);
     QVector<PermissionEntry> all() const;
     void remove(const QString &origin, const QString &feature);
 
