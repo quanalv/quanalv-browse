@@ -50,6 +50,8 @@ qt_add_executable(quanalv-browse
     src/OmniboxPopup.cpp
     src/CrashPage.h
     src/CrashPage.cpp
+    src/SecurityPrompts.h
+    src/SecurityPrompts.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

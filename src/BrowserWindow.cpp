@@ -38,6 +38,7 @@
 #include "TabShortcuts.h"
 #include "WebContextMenu.h"
 #include "OmniboxPopup.h"
+#include "SecurityPrompts.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -535,6 +536,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         }
     );
     CrashPage::attach(view, page);
+    SecurityPrompts::attach(view, page);
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {
