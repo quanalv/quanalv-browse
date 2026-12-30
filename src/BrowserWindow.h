@@ -7,6 +7,7 @@
 #include <QToolButton>
 #include <QWebEngineProfile>
 #include <QWebEngineView>
+#include "Theme.h"
 
 class AdBlocker;
 class BookmarkStore;
@@ -50,8 +51,12 @@ private:
     QWebEngineView *currentView() const;
     QUrl normalizeInput(const QString &text) const;
     void updateStarButton();
+    void applyTheme(const QString &themeKey, QWebEngineView *skipSettingsView = nullptr);
+    void applyThemeToView(QWebEngineView *view, bool dark, QWebEngineView *skipSettingsView = nullptr);
 
     bool m_incognito = false;
+    bool m_applyingTheme = false;
+    Theme::ChromeWidgets m_chrome;
     QWebEngineProfile *m_profile = nullptr;
     AdBlocker *m_adBlocker = nullptr;
     BookmarkStore *m_bookmarks = nullptr;

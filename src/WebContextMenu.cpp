@@ -1,4 +1,5 @@
 #include "WebContextMenu.h"
+#include "ViewSourceHelper.h"
 
 #include <QAction>
 #include <QClipboard>
@@ -45,9 +46,36 @@ void attach(QWebEngineView *view,
 
         bool hasSection = false;
 
+        // Spellcheck suggestions when right-clicking a misspelled word
+        if (!req->misspelledWord().isEmpty()) {
+            const QStringList suggestions = req->spellCheckerSuggestions();
+            if (suggestions.isEmpty()) {
+                QAction *noSug = menu.addAction(QStringLiteral("No spelling suggestions"));
+                noSug->setEnabled(false);
+            } else {
+                const int limit = qMin(suggestions.size(), 5);
+                for (int i = 0; i < limit; ++i) {
+                    const QString word = suggestions.at(i);
+                    QAction *sugAct = menu.addAction(word);
+                    QFont boldFont = sugAct->font();
+                    boldFont.setBold(true);
+                    sugAct->setFont(boldFont);
+                    QObject::connect(sugAct, &QAction::triggered, safeView, [safeView, word]() {
+                        if (safeView && safeView->page()) {
+                            safeView->page()->replaceMisspelledWord(word);
+                        }
+                    });
+                }
+            }
+            hasSection = true;
+        }
+
         // Link actions
         const QUrl linkUrl = req->linkUrl();
         if (linkUrl.isValid() && !linkUrl.isEmpty()) {
+            if (hasSection) {
+                menu.addSeparator();
+            }
             QAction *openLinkAct = menu.addAction(QStringLiteral("Open link in new tab"));
             QObject::connect(openLinkAct, &QAction::triggered, safeView, [openInNewTab, linkUrl]() {
                 if (openInNewTab) {
@@ -144,9 +172,16 @@ void attach(QWebEngineView *view,
             hasSection = true;
         }
 
-        // Always provide Inspect element -> F12 DevTools
+        // Always provide View page source (Ctrl+U) and Inspect element -> F12 DevTools
         if (hasSection) {
             menu.addSeparator();
+        }
+        const QUrl srcUrl = ViewSourceHelper::viewSourceUrl(safeView->url());
+        if (srcUrl.isValid() && !srcUrl.isEmpty() && openInNewTab) {
+            QAction *viewSrcAct = menu.addAction(QStringLiteral("View page source (Ctrl+U)"));
+            QObject::connect(viewSrcAct, &QAction::triggered, safeView, [openInNewTab, srcUrl]() {
+                openInNewTab(srcUrl);
+            });
         }
         QAction *inspectAct = menu.addAction(QStringLiteral("Inspect element"));
         QObject::connect(inspectAct, &QAction::triggered, safeView, [safeView, openDevTools]() {
