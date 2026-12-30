@@ -1,4 +1,5 @@
 #include "SessionStore.h"
+#include "ProfileManager.h"
 
 #include <QDir>
 #include <QFile>
@@ -8,8 +9,7 @@
 #include <QStandardPaths>
 
 QString SessionStore::filePath() {
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir);
     return dataDir + "/session.json";
 }

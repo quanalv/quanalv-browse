@@ -1,4 +1,6 @@
 #include "SettingsPage.h"
+#include "Theme.h"
+#include "SpellCheckManager.h"
 
 #include <QSettings>
 #include <QUrlQuery>
@@ -17,6 +19,12 @@ BrowserSettings SettingsPage::load() {
     s.showBookmarksBar = store.value("ui/showBookmarksBar", true).toBool();
     s.restoreSession = store.value("startup/restoreSession", true).toBool();
     s.language = store.value("ui/language", "en").toString() == "es" ? "es" : "en";
+    s.theme = Theme::modeToString(Theme::parseMode(store.value("ui/theme", "light").toString()));
+    s.spellCheckEnabled = store.value("spellcheck/enabled", true).toBool();
+    s.spellCheckLanguage = store.value("spellcheck/language", "en-US").toString().trimmed();
+    if (s.spellCheckLanguage.isEmpty()) {
+        s.spellCheckLanguage = "en-US";
+    }
     return s;
 }
 
@@ -29,6 +37,11 @@ void SettingsPage::save(const BrowserSettings &settings) {
     store.setValue("ui/showBookmarksBar", settings.showBookmarksBar);
     store.setValue("startup/restoreSession", settings.restoreSession);
     store.setValue("ui/language", settings.language == "es" ? "es" : "en");
+    store.setValue("ui/theme", Theme::modeToString(Theme::parseMode(settings.theme)));
+    store.setValue("spellcheck/enabled", settings.spellCheckEnabled);
+    store.setValue("spellcheck/language", settings.spellCheckLanguage.trimmed().isEmpty()
+        ? QStringLiteral("en-US")
+        : settings.spellCheckLanguage.trimmed());
     store.sync();
 }
 
@@ -49,7 +62,10 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
     const QString restoreChecked = settings.restoreSession ? "checked" : "";
     const QString enSel = settings.language == "es" ? "" : "selected";
     const QString esSel = settings.language == "es" ? "selected" : "";
+    const QString spellChecked = settings.spellCheckEnabled ? "checked" : "";
     const QString safeStartup = settings.startupUrl.toHtmlEscaped();
+    const QString safeTheme = Theme::modeToString(Theme::parseMode(settings.theme)).toHtmlEscaped();
+    const QString safeSpellLang = settings.spellCheckLanguage.toHtmlEscaped();
     const QString banner = savedNotice ? "<div class='notice'>Settings saved.</div>" : "";
 
     return QString(
@@ -83,7 +99,10 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "<div class='app'>"
         "  <header class='topbar'><div class='brand'>Settings</div></header>"
         "  <div class='body'>"
-        "    <aside class='sidebar'><a class='nav-item' href='#general'>General</a><a class='nav-item' href='qbrowse://updates'>Updates</a></aside>"
+        "    <aside class='sidebar'>"
+        "      <a class='nav-item' href='#general'>General</a>"
+        "      <a class='nav-item' href='qbrowse://updates'>Updates</a>"
+        "    </aside>"
         "    <main class='main'>%1"
         "      <form action='qbrowse://settings/save' method='get'>"
         "        <div class='section-head'>Search &amp; Startup</div>"
@@ -101,14 +120,24 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "        <div class='row'><div><div class='label'>Show bookmarks bar</div>"
         "          <div class='desc'>Display saved bookmarks below the toolbar</div></div>"
         "          <input type='checkbox' name='bookmarks' value='1' %5></div>"
+        "        <div class='row'><div><div class='label'>Theme</div>"
+        "          <div class='desc'>Color theme mode (light, dark, or system)</div></div>"
+        "          <input type='text' name='theme' value='%9'></div>"
         "        <div class='row'><div><div class='label'>Display language</div>"
         "          <div class='desc'>Defaults to English unless changed here</div></div>"
         "          <select name='lang'><option value='en' %6>English (Default)</option>"
         "          <option value='es' %7>Español</option></select></div>"
+        "        <div class='row'><div><div class='label'>Enable spellcheck</div>"
+        "          <div class='desc'>Highlight misspelled words inside editable fields</div></div>"
+        "          <input type='checkbox' name='spellcheck' value='1' %10></div>"
+        "        <div class='row'><div><div class='label'>Spellcheck dictionary</div>"
+        "          <div class='desc'>BCP-47 locale tag (for example en-US)</div></div>"
+        "          <input type='text' name='spelllang' value='%11'></div>"
         "        <div class='actions'><button type='submit'>Save settings</button></div>"
         "      </form>"
         "    </main>"
         "  </div>"
         "</div></body></html>"
-    ).arg(banner, googleSel, ddgSel, safeStartup, bmChecked, enSel, esSel, restoreChecked);
+    ).arg(banner, googleSel, ddgSel, safeStartup, bmChecked, enSel, esSel, restoreChecked, safeTheme)
+     .arg(spellChecked, safeSpellLang);
 }

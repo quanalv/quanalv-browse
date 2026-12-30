@@ -27,6 +27,7 @@
 #include "AdBlocker.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
+#include "SpellCheckManager.h"
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
@@ -43,10 +44,13 @@
 #include "PrintHelper.h"
 #include "TabAudioController.h"
 #include "PasswordStore.h"
+#include "ViewSourceHelper.h"
+#include "ProfileManager.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
 #include <QDir>
+#include <QGuiApplication>
 #include <QIcon>
 #include <QKeySequence>
 #include <QMenu>
@@ -56,26 +60,38 @@
 #include <QShortcut>
 #include <QSize>
 #include <QStandardPaths>
+#include <QStyleHints>
 #include <QUrlQuery>
 #include <QVBoxLayout>
 #include <QWebEnginePage>
 #include <QWebEnginePermission>
+#include <QWebEngineSettings>
 #include <functional>
 #include <memory>
 
 BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
-    setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
+    const BrowserProfile activeProf = ProfileManager::activeProfile();
+    setWindowTitle(m_incognito
+        ? QString("Quanalv Browse (Private - %1)").arg(activeProf.name)
+        : QString("Quanalv Browse - %1").arg(activeProf.name));
 
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir + "/profile");
     QDir().mkpath(dataDir + "/cache");
 
-    m_profile = new QWebEngineProfile("QuanalvDefault", this);
+    m_profile = new QWebEngineProfile("Quanalv_" + activeProf.id, this);
     m_profile->setPersistentStoragePath(dataDir + "/profile");
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+    {
+        const BrowserSettings initialSettings = SettingsPage::load();
+        SpellCheckManager::apply(
+            m_profile,
+            initialSettings.spellCheckEnabled,
+            initialSettings.spellCheckLanguage
+        );
+    }
 
     m_adBlocker = new AdBlocker(this);
     m_profile->setUrlRequestInterceptor(m_adBlocker);
@@ -433,6 +449,23 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
         }
     });
 
+    m_chrome.centralHost = centralHost;
+    m_chrome.urlBand = urlBand;
+    m_chrome.addressBar = m_addressBar;
+    m_chrome.actionBar = actionBar;
+    m_chrome.actionButtons = otherBtns;
+    m_chrome.bookmarksBar = m_bookmarksBar;
+    m_chrome.tabs = m_tabs;
+    m_chrome.loadBar = loadBar;
+    applyTheme(SettingsPage::load().theme);
+    if (QStyleHints *hints = QGuiApplication::styleHints()) {
+        connect(hints, &QStyleHints::colorSchemeChanged, this, [this](Qt::ColorScheme) {
+            if (!m_applyingTheme && Theme::parseMode(SettingsPage::load().theme) == Theme::Mode::System) {
+                applyTheme(QStringLiteral("system"));
+            }
+        });
+    }
+
     centralLayout->addWidget(urlBand);
     centralLayout->addWidget(actionBar);
     centralLayout->addWidget(m_bookmarksBar);
@@ -492,6 +525,11 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     });
 
     m_printHelper = new PrintHelper(this, [this]() { return currentView(); }, this);
+    ViewSourceHelper::installShortcut(
+        this,
+        [this]() { return currentView(); },
+        [this](const QUrl &srcUrl) { addNewTab(srcUrl); }
+    );
 
     if (!m_incognito && SettingsPage::load().restoreSession) {
         const SavedSession saved = SessionStore::load();
@@ -526,6 +564,34 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
+    {
+        const bool dark = Theme::isDarkActive(Theme::parseMode(SettingsPage::load().theme));
+        applyThemeToView(view, dark);
+    }
+    connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &) {
+        if (!view || !view->page()) {
+            return;
+        }
+        const bool dark = Theme::isDarkActive(Theme::parseMode(SettingsPage::load().theme));
+        const QUrl u = view->url();
+        const bool internalThemed =
+            NewTabPage::isNewTabUrl(u) ||
+            (u.scheme() == "qbrowse" && u.host() == "settings");
+        view->page()->settings()->setAttribute(
+            QWebEngineSettings::ForceDarkMode, dark && !internalThemed);
+    });
+    connect(view, &QWebEngineView::loadFinished, this, [this, view](bool ok) {
+        if (!ok || !view || !view->page()) {
+            return;
+        }
+        const bool dark = Theme::isDarkActive(Theme::parseMode(SettingsPage::load().theme));
+        if (NewTabPage::isNewTabUrl(view->url())) {
+            view->page()->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, false);
+            view->page()->runJavaScript(dark
+                ? QStringLiteral("document.documentElement.setAttribute('data-theme','dark');")
+                : QStringLiteral("document.documentElement.setAttribute('data-theme','light');"));
+        }
+    });
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -722,6 +788,7 @@ void BrowserWindow::navigateFromAddressBar() {
     if (m_addressBar->text().trimmed().compare("qbrowse://updates", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://updates/", Qt::CaseInsensitive) == 0) { openUpdatesPage(); return; }
     if (m_addressBar->text().trimmed().compare("qbrowse://bookmarks", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://bookmarks/", Qt::CaseInsensitive) == 0) { openBookmarksPage(); return; }
     if (m_addressBar->text().trimmed().compare("qbrowse://cookies", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://cookies/", Qt::CaseInsensitive) == 0) { openCookiesPage(); return; }
+    if (m_addressBar->text().trimmed().compare("qbrowse://settings", Qt::CaseInsensitive) == 0 || m_addressBar->text().trimmed().compare("qbrowse://settings/", Qt::CaseInsensitive) == 0) { openSettingsPage(); return; }
     const QString raw = m_addressBar->text().trimmed();
     if (raw.compare("qbrowse://history", Qt::CaseInsensitive) == 0 ||
         raw.compare("qbrowse://history/", Qt::CaseInsensitive) == 0) {
@@ -833,6 +900,9 @@ QUrl BrowserWindow::normalizeInput(const QString &text) const {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
         return QUrl("https://www.google.com");
+    }
+    if (trimmed.startsWith("view-source:", Qt::CaseInsensitive)) {
+        return QUrl(trimmed);
     }
     if (trimmed.contains("://")) {
         return QUrl::fromUserInput(trimmed);
@@ -1167,6 +1237,18 @@ void BrowserWindow::openSettingsPage() {
     auto *page = new SettingsSavePage(
         m_profile,
         [this, view](const QUrl &url) {
+            if (url.path() == "/import-dict") {
+                const QString imported = SpellCheckManager::importDictionary(this);
+                BrowserSettings s = SettingsPage::load();
+                if (!imported.isEmpty()) {
+                    s.spellCheckEnabled = true;
+                    s.spellCheckLanguage = imported;
+                    SettingsPage::save(s);
+                    SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
+                }
+                view->setHtml(SettingsPage::html(s, !imported.isEmpty()), QUrl("qbrowse://settings"));
+                return;
+            }
             QUrlQuery q(url);
             BrowserSettings s = SettingsPage::load();
             s.searchEngine = q.queryItemValue("engine");
@@ -1175,13 +1257,23 @@ void BrowserWindow::openSettingsPage() {
             s.restoreSession = q.hasQueryItem("restore");
             if (!s.restoreSession) { SessionStore::clear(); }
             s.language = q.queryItemValue("lang") == "es" ? "es" : "en";
+            s.theme = Theme::modeToString(Theme::parseMode(q.queryItemValue("theme")));
             SettingsPage::save(s);
+            applyTheme(s.theme, view);
+            s.spellCheckEnabled = q.hasQueryItem("spellcheck");
+            const QString spellLang = q.queryItemValue("spelllang").trimmed();
+            if (!spellLang.isEmpty()) {
+                s.spellCheckLanguage = spellLang;
+            }
+            SettingsPage::save(s);
+            SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
             view->setHtml(SettingsPage::html(s, true), QUrl("qbrowse://settings"));
         },
         view
     );
     view->setPage(page);
+    page->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, false);
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -1192,6 +1284,48 @@ void BrowserWindow::openSettingsPage() {
     });
     view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
 }
+void BrowserWindow::applyThemeToView(QWebEngineView *view, bool dark, QWebEngineView *skipSettingsView) {
+    if (!view || !view->page()) {
+        return;
+    }
+    view->page()->setBackgroundColor(dark ? QColor("#0B192C") : QColor("#FFFFFF"));
+    const QUrl u = view->url();
+    const bool isNewTab = NewTabPage::isNewTabUrl(u);
+    const bool isSettings = (u.scheme() == "qbrowse" && u.host() == "settings");
+    view->page()->settings()->setAttribute(
+        QWebEngineSettings::ForceDarkMode, dark && !isNewTab && !isSettings);
+
+    if (isNewTab) {
+        view->page()->runJavaScript(dark
+            ? QStringLiteral("document.documentElement.setAttribute('data-theme','dark');")
+            : QStringLiteral("document.documentElement.setAttribute('data-theme','light');"));
+    } else if (isSettings && view != skipSettingsView) {
+        view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+    }
+}
+
+void BrowserWindow::applyTheme(const QString &themeKey, QWebEngineView *skipSettingsView) {
+    if (m_applyingTheme) {
+        return;
+    }
+    m_applyingTheme = true;
+    const Theme::Mode mode = Theme::parseMode(themeKey);
+    Theme::syncColorScheme(mode);
+    const bool dark = Theme::isDarkActive(mode);
+    if (m_profile && m_profile->settings()) {
+        m_profile->settings()->setAttribute(QWebEngineSettings::ForceDarkMode, dark);
+    }
+    Theme::applyChrome(m_chrome, mode);
+    if (m_tabs) {
+        for (int i = 0; i < m_tabs->count(); ++i) {
+            if (auto *v = qobject_cast<QWebEngineView *>(m_tabs->widget(i))) {
+                applyThemeToView(v, dark, skipSettingsView);
+            }
+        }
+    }
+    m_applyingTheme = false;
+}
+
 void BrowserWindow::closeEvent(QCloseEvent *event) {
     if (!m_incognito && m_tabs) {
         if (!m_incognito && SettingsPage::load().restoreSession) {

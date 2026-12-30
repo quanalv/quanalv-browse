@@ -9,6 +9,9 @@ struct BrowserSettings {
     bool showBookmarksBar = true;
     bool restoreSession = true;
     QString language = "en";
+    QString theme = "light";
+    bool spellCheckEnabled = true;
+    QString spellCheckLanguage = "en-US";
 };
 
 class SettingsPage {
