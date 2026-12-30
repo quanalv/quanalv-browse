@@ -60,6 +60,8 @@ qt_add_executable(quanalv-browse
     src/TabAudioController.cpp
     src/PasswordStore.h
     src/PasswordStore.cpp
+    src/PackageVerifier.h
+    src/PackageVerifier.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h
@@ -89,4 +91,17 @@ if(UNIX AND NOT APPLE)
     install(FILES packaging/unix/quanalv-browse.svg
         DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps
     )
+
+    set(CPACK_PACKAGE_NAME "quanalv-browse")
+    set(CPACK_PACKAGE_VERSION ${PROJECT_VERSION})
+    set(CPACK_PACKAGE_VENDOR "Quanalv")
+    set(CPACK_PACKAGE_CONTACT "quanalv <quanalv@users.noreply.github.com>")
+    set(CPACK_PACKAGE_HOMEPAGE_URL "https://github.com/quanalv/quanalv-browse")
+    set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Lightweight cross-platform Qt 6 web browser")
+    set(CPACK_DEBIAN_PACKAGE_SECTION "web")
+    set(CPACK_DEBIAN_PACKAGE_PRIORITY "optional")
+    set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
+    set(CPACK_DEBIAN_PACKAGE_DEPENDS "libqt6widgets6t64 | libqt6widgets6, libqt6sql6t64 | libqt6sql6, libqt6sql6-sqlite, libqt6webenginecore6, libqt6webenginewidgets6")
+    set(CPACK_GENERATOR "DEB")
+    include(CPack)
 endif()

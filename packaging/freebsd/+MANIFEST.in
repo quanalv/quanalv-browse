@@ -1,0 +1,17 @@
+name: "quanalv-browse"
+version: "@VERSION@"
+origin: "www/quanalv-browse"
+comment: "Lightweight cross-platform Qt 6 web browser for FreeBSD and Molcore 1.0"
+maintainer: "quanalv@users.noreply.github.com"
+www: "https://github.com/quanalv/quanalv-browse"
+prefix: "/usr/local"
+desc: <<EOD
+Quanalv Browse is a fast, lightweight web browser built with C++17,
+Qt 6 Widgets, and Qt WebEngine, designed for Debian, Windows, and
+FreeBSD / Molcore 1.0.
+EOD
+deps: {
+  qt6-base: { origin: "devel/qt6-base" },
+  qt6-webengine: { origin: "www/qt6-webengine" },
+  qt6-sqldriver-sqlite: { origin: "databases/qt6-sqldriver-sqlite" }
+}

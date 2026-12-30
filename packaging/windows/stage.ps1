@@ -38,6 +38,13 @@ $iscc = @(
 
 if ($iscc) {
     & $iscc (Join-Path $PSScriptRoot "installer.iss")
+    $setupExe = Join-Path $repoRoot "dist-installer\QuanalvBrowse-Setup.exe"
+    if (Test-Path $setupExe) {
+        $hash = (Get-FileHash -Path $setupExe -Algorithm SHA256).Hash.ToLowerInvariant()
+        $sumFile = "$setupExe.sha256"
+        "$hash  QuanalvBrowse-Setup.exe" | Set-Content -Path $sumFile -Encoding Ascii
+        Write-Host "SHA-256 written to $sumFile ($hash)"
+    }
 } else {
     Write-Host "Staged clean app files at $stageDir (install Inno Setup 6 to compile QuanalvBrowse-Setup.exe)."
 }

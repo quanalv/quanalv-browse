@@ -526,13 +526,6 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
-    connect(page, &QWebEnginePage::permissionRequested, this,
-            [this, view](QWebEnginePermission permission) {
-        const QUrl origin = permission.origin();
-        const QWebEnginePermission::PermissionType permType = permission.permissionType();
-        const QString featKey = PermissionStore::featureKey(permType);
-        if (featKey.isEmpty()) {
-            permission.deny();
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -551,13 +544,17 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     SecurityPrompts::attach(view, page);
     if (m_printHelper) {
         m_printHelper->attachPage(page);
+    }
     if (m_passwords) {
         m_passwords->attachView(view, centralWidget());
     }
-    connect(page, &QWebEnginePage::featurePermissionRequested, this,
-            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
-        if (PermissionStore::featureKey(feature).isEmpty()) {
-            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+    connect(page, &QWebEnginePage::permissionRequested, this,
+            [this, view](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const QWebEnginePermission::PermissionType permType = permission.permissionType();
+        const QString featKey = PermissionStore::featureKey(permType);
+        if (featKey.isEmpty()) {
+            permission.deny();
             return;
         }
         bool remembered = false;
