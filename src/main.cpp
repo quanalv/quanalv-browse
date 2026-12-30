@@ -1,11 +1,16 @@
 #include <QApplication>
 #include "BrowserWindow.h"
+#include "ProfileManager.h"
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
     QApplication::setOrganizationName("Quanalv");
     QApplication::setApplicationName("Quanalv Browse");
     QApplication::setApplicationVersion("0.1.0");
+
+    if (!ProfileManager::execProfilePicker()) {
+        return 0;
+    }
 
     BrowserWindow window;
     window.resize(1280, 800);

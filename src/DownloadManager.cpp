@@ -1,4 +1,5 @@
 #include "DownloadManager.h"
+#include "ProfileManager.h"
 
 #include <QDesktopServices>
 #include <QDir>
@@ -11,8 +12,7 @@
 DownloadManager::DownloadManager(QObject *parent)
     : QObject(parent),
       m_connectionName("quanalv_downloads_" + QUuid::createUuid().toString()) {
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir);
 
     m_db = QSqlDatabase::addDatabase("QSQLITE", m_connectionName);

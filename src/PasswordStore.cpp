@@ -1,4 +1,5 @@
 #include "PasswordStore.h"
+#include "ProfileManager.h"
 
 #include <QClipboard>
 #include <QCryptographicHash>
@@ -233,8 +234,7 @@ PasswordStore::PasswordStore(bool incognito, QObject *parent)
     : QObject(parent),
       m_incognito(incognito),
       m_connectionName("quanalv_passwords_" + QUuid::createUuid().toString()) {
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir);
 
     m_key = loadOrCreateKey(dataDir);
