@@ -16,6 +16,7 @@ class DownloadStore;
 class FindBar;
 class HistoryStore;
 class TabPinManager;
+class TabShortcuts;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -58,5 +59,6 @@ private:
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
     FindBar *m_findBar = nullptr;
+    TabShortcuts *m_tabShortcuts = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };

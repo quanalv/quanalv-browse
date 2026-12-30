@@ -33,6 +33,7 @@
 #include "FindBar.h"
 #include "HistoryStore.h"
 #include "TabPinManager.h"
+#include "TabShortcuts.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -450,6 +451,14 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
             this, &BrowserWindow::syncToolbarWithCurrentTab);
 
     m_tabPinManager = new TabPinManager(m_tabs, this);
+    m_tabShortcuts = new TabShortcuts(
+        this,
+        m_tabs,
+        m_addressBar,
+        [this](const QUrl &url) { addNewTab(url); },
+        [this](int idx) { closeTab(idx); },
+        this
+    );
 
     new QShortcut(QKeySequence(Qt::Key_F12), this, [this]() {
         toggleDevTools();
@@ -648,6 +657,11 @@ void BrowserWindow::closeTab(int index) {
         return;
     }
     QWidget *widget = m_tabs->widget(index);
+    if (auto *view = qobject_cast<QWebEngineView *>(widget)) {
+        if (m_tabShortcuts) {
+            m_tabShortcuts->recordClosedTab(view->url());
+        }
+    }
     m_tabs->removeTab(index);
     delete widget;
 }
