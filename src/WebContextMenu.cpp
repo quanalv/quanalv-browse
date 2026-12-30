@@ -1,4 +1,5 @@
 #include "WebContextMenu.h"
+#include "ViewSourceHelper.h"
 
 #include <QAction>
 #include <QClipboard>
@@ -144,9 +145,16 @@ void attach(QWebEngineView *view,
             hasSection = true;
         }
 
-        // Always provide Inspect element -> F12 DevTools
+        // Always provide View page source (Ctrl+U) and Inspect element -> F12 DevTools
         if (hasSection) {
             menu.addSeparator();
+        }
+        const QUrl srcUrl = ViewSourceHelper::viewSourceUrl(safeView->url());
+        if (srcUrl.isValid() && !srcUrl.isEmpty() && openInNewTab) {
+            QAction *viewSrcAct = menu.addAction(QStringLiteral("View page source (Ctrl+U)"));
+            QObject::connect(viewSrcAct, &QAction::triggered, safeView, [openInNewTab, srcUrl]() {
+                openInNewTab(srcUrl);
+            });
         }
         QAction *inspectAct = menu.addAction(QStringLiteral("Inspect element"));
         QObject::connect(inspectAct, &QAction::triggered, safeView, [safeView, openDevTools]() {

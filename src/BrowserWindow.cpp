@@ -43,6 +43,7 @@
 #include "PrintHelper.h"
 #include "TabAudioController.h"
 #include "PasswordStore.h"
+#include "ViewSourceHelper.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -492,6 +493,11 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     });
 
     m_printHelper = new PrintHelper(this, [this]() { return currentView(); }, this);
+    ViewSourceHelper::installShortcut(
+        this,
+        [this]() { return currentView(); },
+        [this](const QUrl &srcUrl) { addNewTab(srcUrl); }
+    );
 
     if (!m_incognito && SettingsPage::load().restoreSession) {
         const SavedSession saved = SessionStore::load();
@@ -526,13 +532,6 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
-    connect(page, &QWebEnginePage::permissionRequested, this,
-            [this, view](QWebEnginePermission permission) {
-        const QUrl origin = permission.origin();
-        const QWebEnginePermission::PermissionType permType = permission.permissionType();
-        const QString featKey = PermissionStore::featureKey(permType);
-        if (featKey.isEmpty()) {
-            permission.deny();
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -551,13 +550,17 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     SecurityPrompts::attach(view, page);
     if (m_printHelper) {
         m_printHelper->attachPage(page);
+    }
     if (m_passwords) {
         m_passwords->attachView(view, centralWidget());
     }
-    connect(page, &QWebEnginePage::featurePermissionRequested, this,
-            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
-        if (PermissionStore::featureKey(feature).isEmpty()) {
-            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+    connect(page, &QWebEnginePage::permissionRequested, this,
+            [this, view](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const QWebEnginePermission::PermissionType permType = permission.permissionType();
+        const QString featKey = PermissionStore::featureKey(permType);
+        if (featKey.isEmpty()) {
+            permission.deny();
             return;
         }
         bool remembered = false;
@@ -836,6 +839,9 @@ QUrl BrowserWindow::normalizeInput(const QString &text) const {
     const QString trimmed = text.trimmed();
     if (trimmed.isEmpty()) {
         return QUrl("https://www.google.com");
+    }
+    if (trimmed.startsWith("view-source:", Qt::CaseInsensitive)) {
+        return QUrl(trimmed);
     }
     if (trimmed.contains("://")) {
         return QUrl::fromUserInput(trimmed);
