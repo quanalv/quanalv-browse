@@ -60,6 +60,8 @@ qt_add_executable(quanalv-browse
     src/TabAudioController.cpp
     src/PasswordStore.h
     src/PasswordStore.cpp
+    src/PdfViewerConfig.h
+    src/PdfViewerConfig.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h
