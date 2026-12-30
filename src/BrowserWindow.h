@@ -18,6 +18,7 @@ class FullscreenController;
 class HistoryStore;
 class TabPinManager;
 class TabShortcuts;
+class OmniboxPopup;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -57,6 +58,7 @@ private:
     QTabWidget *m_tabs = nullptr;
     TabPinManager *m_tabPinManager = nullptr;
     QLineEdit *m_addressBar = nullptr;
+    OmniboxPopup *m_omniboxPopup = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
     FindBar *m_findBar = nullptr;

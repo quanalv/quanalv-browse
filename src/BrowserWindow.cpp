@@ -36,6 +36,7 @@
 #include "TabPinManager.h"
 #include "TabShortcuts.h"
 #include "WebContextMenu.h"
+#include "OmniboxPopup.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -266,6 +267,12 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_addressBar->setVisible(true);
     m_addressBar->show();
     urlLayout->addWidget(m_addressBar, 1);
+    m_omniboxPopup = new OmniboxPopup(m_addressBar, m_bookmarks, m_history, this);
+    connect(m_omniboxPopup, &OmniboxPopup::urlSelected, this, [this](const QUrl &url) {
+        if (auto *v = currentView()) {
+            v->setUrl(url);
+        }
+    });
 
     auto *actionBar = new QWidget(centralHost);
     actionBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
