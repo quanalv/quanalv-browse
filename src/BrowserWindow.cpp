@@ -44,6 +44,7 @@
 #include "TabAudioController.h"
 #include "PasswordStore.h"
 #include "ViewSourceHelper.h"
+#include "ProfileManager.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -65,14 +66,16 @@
 #include <memory>
 
 BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
-    setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
+    const BrowserProfile activeProf = ProfileManager::activeProfile();
+    setWindowTitle(m_incognito
+        ? QString("Quanalv Browse (Private - %1)").arg(activeProf.name)
+        : QString("Quanalv Browse - %1").arg(activeProf.name));
 
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir + "/profile");
     QDir().mkpath(dataDir + "/cache");
 
-    m_profile = new QWebEngineProfile("QuanalvDefault", this);
+    m_profile = new QWebEngineProfile("Quanalv_" + activeProf.id, this);
     m_profile->setPersistentStoragePath(dataDir + "/profile");
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(

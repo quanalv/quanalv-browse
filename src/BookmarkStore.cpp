@@ -1,4 +1,5 @@
-﻿#include "BookmarkStore.h"
+#include "BookmarkStore.h"
+#include "ProfileManager.h"
 
 #include <QDir>
 #include <QSqlQuery>
@@ -8,8 +9,7 @@
 BookmarkStore::BookmarkStore(QObject *parent)
     : QObject(parent),
       m_connectionName("quanalv_bookmarks_" + QUuid::createUuid().toString()) {
-    const QString dataDir =
-        QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation);
+    const QString dataDir = ProfileManager::activeDataDir();
     QDir().mkpath(dataDir);
 
     m_db = QSqlDatabase::addDatabase("QSQLITE", m_connectionName);
