@@ -32,6 +32,7 @@
 #include "DownloadStore.h"
 #include "FindBar.h"
 #include "FullscreenController.h"
+#include "CrashPage.h"
 #include "HistoryStore.h"
 #include "TabPinManager.h"
 #include "TabShortcuts.h"
@@ -533,6 +534,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
             }
         }
     );
+    CrashPage::attach(view, page);
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {

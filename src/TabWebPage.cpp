@@ -17,6 +17,10 @@ void TabWebPage::setBlockPopupsEnabled(bool enabled) {
     store.sync();
 }
 
+void TabWebPage::setNavigationInterceptor(std::function<bool(const QUrl &)> interceptor) {
+    m_navInterceptor = std::move(interceptor);
+}
+
 QWebEnginePage *TabWebPage::createWindow(WebWindowType type) {
     if (!m_createTabPage) {
         return nullptr;
@@ -26,4 +30,13 @@ QWebEnginePage *TabWebPage::createWindow(WebWindowType type) {
     }
     const bool switchToTab = (type != QWebEnginePage::WebBrowserBackgroundTab);
     return m_createTabPage(switchToTab);
+}
+
+bool TabWebPage::acceptNavigationRequest(const QUrl &url,
+                                         NavigationType type,
+                                         bool isMainFrame) {
+    if (m_navInterceptor && m_navInterceptor(url)) {
+        return false;
+    }
+    return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
 }
