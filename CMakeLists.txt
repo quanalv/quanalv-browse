@@ -56,6 +56,8 @@ qt_add_executable(quanalv-browse
     src/PrintHelper.cpp
     src/AdBlocker.h
     src/AdBlocker.cpp
+    src/TabAudioController.h
+    src/TabAudioController.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

@@ -41,6 +41,7 @@
 #include "OmniboxPopup.h"
 #include "SecurityPrompts.h"
 #include "PrintHelper.h"
+#include "TabAudioController.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -661,6 +662,7 @@ void BrowserWindow::addNewTab(const QUrl &url) {
 
     const int index = m_tabs->addTab(view, "New Tab");
     m_tabs->setCurrentIndex(index);
+    TabAudioController::attach(m_tabs, view);
 
     connect(view, &QWebEngineView::titleChanged, this, [this, view](const QString &title) {
         if (m_tabPinManager) {
