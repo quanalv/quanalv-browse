@@ -43,6 +43,7 @@
 #include "PrintHelper.h"
 #include "TabAudioController.h"
 #include "PasswordStore.h"
+#include "PdfViewerConfig.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -76,6 +77,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+    PdfViewerConfig::enable(m_profile);
 
     m_adBlocker = new AdBlocker(this);
     m_profile->setUrlRequestInterceptor(m_adBlocker);
@@ -492,6 +494,10 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     });
 
     m_printHelper = new PrintHelper(this, [this]() { return currentView(); }, this);
+    PdfViewerConfig::installOpenShortcut(
+        this,
+        [this](const QUrl &fileUrl) { addNewTab(fileUrl); }
+    );
 
     if (!m_incognito && SettingsPage::load().restoreSession) {
         const SavedSession saved = SessionStore::load();
@@ -526,13 +532,6 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
-    connect(page, &QWebEnginePage::permissionRequested, this,
-            [this, view](QWebEnginePermission permission) {
-        const QUrl origin = permission.origin();
-        const QWebEnginePermission::PermissionType permType = permission.permissionType();
-        const QString featKey = PermissionStore::featureKey(permType);
-        if (featKey.isEmpty()) {
-            permission.deny();
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -551,13 +550,17 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     SecurityPrompts::attach(view, page);
     if (m_printHelper) {
         m_printHelper->attachPage(page);
+    }
     if (m_passwords) {
         m_passwords->attachView(view, centralWidget());
     }
-    connect(page, &QWebEnginePage::featurePermissionRequested, this,
-            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
-        if (PermissionStore::featureKey(feature).isEmpty()) {
-            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+    connect(page, &QWebEnginePage::permissionRequested, this,
+            [this, view](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const QWebEnginePermission::PermissionType permType = permission.permissionType();
+        const QString featKey = PermissionStore::featureKey(permType);
+        if (featKey.isEmpty()) {
+            permission.deny();
             return;
         }
         bool remembered = false;
