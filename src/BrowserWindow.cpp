@@ -37,6 +37,7 @@
 #include <QDir>
 #include <QIcon>
 #include <QKeySequence>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPixmap>
@@ -45,7 +46,9 @@
 #include <QStandardPaths>
 #include <QUrlQuery>
 #include <QWebEnginePage>
+#include <QWebEnginePermission>
 #include <functional>
+#include <memory>
 
 BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(parent), m_incognito(incognito) {
     setWindowTitle(m_incognito ? "Quanalv Browse (Private)" : "Quanalv Browse");
@@ -475,20 +478,28 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
-    connect(page, &QWebEnginePage::featurePermissionRequested, this,
-            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
-        if (PermissionStore::featureKey(feature).isEmpty()) {
-            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+    connect(page, &QWebEnginePage::permissionRequested, this,
+            [this, view](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const QWebEnginePermission::PermissionType permType = permission.permissionType();
+        const QString featKey = PermissionStore::featureKey(permType);
+        if (featKey.isEmpty()) {
+            permission.deny();
             return;
         }
         bool remembered = false;
-        if (m_permissions && m_permissions->lookup(origin, feature, &remembered)) {
-            page->setFeaturePermission(
-                origin, feature,
-                remembered ? QWebEnginePage::PermissionGrantedByUser
-                           : QWebEnginePage::PermissionDeniedByUser);
+        if (m_permissions && m_permissions->lookup(origin, permType, &remembered)) {
+            if (remembered) {
+                permission.grant();
+            } else {
+                permission.deny();
+            }
             return;
         }
+
+        const QString originKey =
+            origin.toString(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment);
+
         auto *bar = new QWidget(centralWidget());
         bar->setStyleSheet(
             "background: #F5F7FB; border-top: 1px solid #CBD5E1;"
@@ -499,10 +510,10 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         auto *row = bar;
 
         auto *label = new QLabel(
-            QString("%1 wants to use %2").arg(origin.host(), PermissionStore::featureLabel(feature)),
+            QString("%1 wants to use %2").arg(origin.host(), PermissionStore::featureLabel(permType)),
             row
         );
-        label->setStyleSheet("color: #0B192C; font-size: 13px; font-weight: 600;");
+        label->setStyleSheet("color: #0B192C; background: transparent; font-size: 13px; font-weight: 600;");
 
         auto *allowBtn = new QPushButton("Allow", row);
         allowBtn->setStyleSheet(
@@ -525,23 +536,60 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
             hostLayout->addWidget(bar);
         }
+        bar->setVisible(currentView() == view);
 
-        auto finish = [this, bar, page, origin, feature](bool grant) {
-            if (m_permissions) {
-                m_permissions->save(origin, feature, grant);
+        auto resolved = std::make_shared<bool>(false);
+        auto finish = [this, bar, permission, origin, permType, resolved](bool grant, bool persist) mutable {
+            if (*resolved) {
+                return;
             }
-            page->setFeaturePermission(
-                origin, feature,
-                grant ? QWebEnginePage::PermissionGrantedByUser
-                      : QWebEnginePage::PermissionDeniedByUser
-            );
+            *resolved = true;
+            if (persist && m_permissions) {
+                m_permissions->save(origin, permType, grant);
+            }
+            if (grant) {
+                permission.grant();
+            } else {
+                permission.deny();
+            }
             if (auto *hostLayout = qobject_cast<QVBoxLayout *>(centralWidget()->layout())) {
                 hostLayout->removeWidget(bar);
             }
             bar->deleteLater();
         };
-        connect(allowBtn, &QPushButton::clicked, bar, [finish]() { finish(true); });
-        connect(blockBtn, &QPushButton::clicked, bar, [finish]() { finish(false); });
+
+        connect(allowBtn, &QPushButton::clicked, bar, [finish]() mutable { finish(true, true); });
+        connect(blockBtn, &QPushButton::clicked, bar, [finish]() mutable { finish(false, true); });
+        connect(m_tabs, &QTabWidget::currentChanged, bar, [this, bar, view]() {
+            bar->setVisible(currentView() == view);
+        });
+        connect(view, &QWebEngineView::urlChanged, bar, [finish, originKey](const QUrl &newUrl) mutable {
+            const QString newOrigin =
+                newUrl.toString(QUrl::RemovePath | QUrl::RemoveQuery | QUrl::RemoveFragment);
+            if (newOrigin != originKey) {
+                finish(false, false);
+            }
+        });
+        connect(view, &QObject::destroyed, bar, [finish]() mutable {
+            finish(false, false);
+        });
+    });
+
+    view->setContextMenuPolicy(Qt::CustomContextMenu);
+    connect(view, &QWidget::customContextMenuRequested, this, [this, view](const QPoint &pos) {
+        QMenu *menu = view->createStandardContextMenu();
+        if (!menu) {
+            return;
+        }
+        menu->setAttribute(Qt::WA_DeleteOnClose);
+        if (!view->url().host().isEmpty()) {
+            menu->addSeparator();
+            QAction *permsAction = menu->addAction("Site Permissions...");
+            connect(permsAction, &QAction::triggered, this, [this, view]() {
+                PermissionStore::showSitePermissionsDialog(this, view->page(), m_permissions);
+            });
+        }
+        menu->popup(view->mapToGlobal(pos));
     });
 
     const int index = m_tabs->addTab(view, "New Tab");
