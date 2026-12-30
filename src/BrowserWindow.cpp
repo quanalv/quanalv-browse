@@ -27,6 +27,7 @@
 #include "AdBlocker.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
+#include "SpellCheckManager.h"
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
@@ -76,6 +77,14 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+    {
+        const BrowserSettings initialSettings = SettingsPage::load();
+        SpellCheckManager::apply(
+            m_profile,
+            initialSettings.spellCheckEnabled,
+            initialSettings.spellCheckLanguage
+        );
+    }
 
     m_adBlocker = new AdBlocker(this);
     m_profile->setUrlRequestInterceptor(m_adBlocker);
@@ -526,13 +535,6 @@ void BrowserWindow::addNewTab(const QUrl &url) {
         view
     );
     view->setPage(page);
-    connect(page, &QWebEnginePage::permissionRequested, this,
-            [this, view](QWebEnginePermission permission) {
-        const QUrl origin = permission.origin();
-        const QWebEnginePermission::PermissionType permType = permission.permissionType();
-        const QString featKey = PermissionStore::featureKey(permType);
-        if (featKey.isEmpty()) {
-            permission.deny();
     if (m_fullscreen) {
         m_fullscreen->attachView(view);
     }
@@ -551,13 +553,17 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     SecurityPrompts::attach(view, page);
     if (m_printHelper) {
         m_printHelper->attachPage(page);
+    }
     if (m_passwords) {
         m_passwords->attachView(view, centralWidget());
     }
-    connect(page, &QWebEnginePage::featurePermissionRequested, this,
-            [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
-        if (PermissionStore::featureKey(feature).isEmpty()) {
-            page->setFeaturePermission(origin, feature, QWebEnginePage::PermissionDeniedByUser);
+    connect(page, &QWebEnginePage::permissionRequested, this,
+            [this, view](QWebEnginePermission permission) {
+        const QUrl origin = permission.origin();
+        const QWebEnginePermission::PermissionType permType = permission.permissionType();
+        const QString featKey = PermissionStore::featureKey(permType);
+        if (featKey.isEmpty()) {
+            permission.deny();
             return;
         }
         bool remembered = false;
@@ -1152,7 +1158,8 @@ protected:
     bool acceptNavigationRequest(const QUrl &url,
                                  NavigationType type,
                                  bool isMainFrame) override {
-        if (url.scheme() == "qbrowse" && url.host() == "settings" && url.path() == "/save") {
+        if (url.scheme() == "qbrowse" && url.host() == "settings" &&
+            (url.path() == "/save" || url.path() == "/import-dict")) {
             if (m_onSave) { m_onSave(url); }
             return false;
         }
@@ -1170,6 +1177,18 @@ void BrowserWindow::openSettingsPage() {
     auto *page = new SettingsSavePage(
         m_profile,
         [this, view](const QUrl &url) {
+            if (url.path() == "/import-dict") {
+                const QString imported = SpellCheckManager::importDictionary(this);
+                BrowserSettings s = SettingsPage::load();
+                if (!imported.isEmpty()) {
+                    s.spellCheckEnabled = true;
+                    s.spellCheckLanguage = imported;
+                    SettingsPage::save(s);
+                    SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
+                }
+                view->setHtml(SettingsPage::html(s, !imported.isEmpty()), QUrl("qbrowse://settings"));
+                return;
+            }
             QUrlQuery q(url);
             BrowserSettings s = SettingsPage::load();
             s.searchEngine = q.queryItemValue("engine");
@@ -1178,7 +1197,13 @@ void BrowserWindow::openSettingsPage() {
             s.restoreSession = q.hasQueryItem("restore");
             if (!s.restoreSession) { SessionStore::clear(); }
             s.language = q.queryItemValue("lang") == "es" ? "es" : "en";
+            s.spellCheckEnabled = q.hasQueryItem("spellcheck");
+            const QString spellLang = q.queryItemValue("spelllang").trimmed();
+            if (!spellLang.isEmpty()) {
+                s.spellCheckLanguage = spellLang;
+            }
             SettingsPage::save(s);
+            SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
             view->setHtml(SettingsPage::html(s, true), QUrl("qbrowse://settings"));
         },
