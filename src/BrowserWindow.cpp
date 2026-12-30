@@ -1220,11 +1220,6 @@ protected:
                                  NavigationType type,
                                  bool isMainFrame) override {
         if (url.scheme() == "qbrowse" && url.host() == "settings" && url.path() == "/save") {
-            if (m_onSave) {
-                QTimer::singleShot(0, this, [fn = m_onSave, url]() { fn(url); });
-            }
-        if (url.scheme() == "qbrowse" && url.host() == "settings" &&
-            (url.path() == "/save" || url.path() == "/import-dict")) {
             if (m_onSave) { m_onSave(url); }
             return false;
         }
