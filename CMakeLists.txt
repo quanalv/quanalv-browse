@@ -38,6 +38,8 @@ qt_add_executable(quanalv-browse
     src/DownloadStore.cpp
     src/TabPinManager.h
     src/TabPinManager.cpp
+    src/FindBar.h
+    src/FindBar.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

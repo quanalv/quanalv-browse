@@ -13,6 +13,7 @@ class PermissionStore;
 class CookieManager;
 class DownloadManager;
 class DownloadStore;
+class FindBar;
 class HistoryStore;
 class TabPinManager;
 
@@ -56,5 +57,6 @@ private:
     QLineEdit *m_addressBar = nullptr;
     QToolButton *m_starBtn = nullptr;
     QToolBar *m_bookmarksBar = nullptr;
+    FindBar *m_findBar = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };
