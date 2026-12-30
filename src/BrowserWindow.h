@@ -19,6 +19,7 @@ class HistoryStore;
 class TabPinManager;
 class TabShortcuts;
 class OmniboxPopup;
+class PrintHelper;
 
 class BrowserWindow : public QMainWindow {
     Q_OBJECT
@@ -64,5 +65,6 @@ private:
     FindBar *m_findBar = nullptr;
     TabShortcuts *m_tabShortcuts = nullptr;
     FullscreenController *m_fullscreen = nullptr;
+    PrintHelper *m_printHelper = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };

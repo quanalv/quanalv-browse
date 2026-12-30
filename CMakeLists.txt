@@ -52,6 +52,8 @@ qt_add_executable(quanalv-browse
     src/CrashPage.cpp
     src/SecurityPrompts.h
     src/SecurityPrompts.cpp
+    src/PrintHelper.h
+    src/PrintHelper.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

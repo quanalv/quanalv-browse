@@ -39,6 +39,7 @@
 #include "WebContextMenu.h"
 #include "OmniboxPopup.h"
 #include "SecurityPrompts.h"
+#include "PrintHelper.h"
 #include "NewTabPage.h"
 #include "Theme.h"
 
@@ -481,6 +482,8 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
         toggleDevTools();
     });
 
+    m_printHelper = new PrintHelper(this, [this]() { return currentView(); }, this);
+
     if (!m_incognito && SettingsPage::load().restoreSession) {
         const SavedSession saved = SessionStore::load();
         if (!saved.tabs.isEmpty()) {
@@ -537,6 +540,9 @@ void BrowserWindow::addNewTab(const QUrl &url) {
     );
     CrashPage::attach(view, page);
     SecurityPrompts::attach(view, page);
+    if (m_printHelper) {
+        m_printHelper->attachPage(page);
+    }
     connect(page, &QWebEnginePage::featurePermissionRequested, this,
             [this, page](const QUrl &origin, QWebEnginePage::Feature feature) {
         if (PermissionStore::featureKey(feature).isEmpty()) {
