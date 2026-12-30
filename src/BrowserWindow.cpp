@@ -24,6 +24,7 @@
 #include <QMessageBox>
 #include <functional>
 #include "BrowserWindow.h"
+#include "AdBlocker.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
 #include <QPainter>
@@ -73,6 +74,9 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+
+    m_adBlocker = new AdBlocker(this);
+    m_profile->setUrlRequestInterceptor(m_adBlocker);
 
     m_bookmarks = new BookmarkStore(this);
     m_permissions = new PermissionStore(this);
@@ -214,6 +218,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
         win->show();
     });
     toolbar->addWidget(newTabBtn);
+    toolbar->addWidget(m_adBlocker->createToolbarButton(this));
     toolbar->addWidget(privateBtn);
     toolbar->addWidget(settingsBtn);
 
