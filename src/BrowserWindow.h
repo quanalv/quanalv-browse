@@ -14,6 +14,7 @@ class CookieManager;
 class DownloadManager;
 class DownloadStore;
 class FindBar;
+class FullscreenController;
 class HistoryStore;
 class TabPinManager;
 class TabShortcuts;
@@ -60,5 +61,6 @@ private:
     QToolBar *m_bookmarksBar = nullptr;
     FindBar *m_findBar = nullptr;
     TabShortcuts *m_tabShortcuts = nullptr;
+    FullscreenController *m_fullscreen = nullptr;
     QWebEngineView *m_devToolsView = nullptr;
 };

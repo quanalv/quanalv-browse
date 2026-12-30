@@ -42,6 +42,8 @@ qt_add_executable(quanalv-browse
     src/FindBar.cpp
     src/TabShortcuts.h
     src/TabShortcuts.cpp
+    src/FullscreenController.h
+    src/FullscreenController.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h
