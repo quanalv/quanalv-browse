@@ -1,6 +1,7 @@
 #include <QApplication>
 #include "BrowserWindow.h"
 #include "ProfileManager.h"
+#include "SpellCheckManager.h"
 
 int main(int argc, char *argv[]) {
     QApplication app(argc, argv);
@@ -11,6 +12,7 @@ int main(int argc, char *argv[]) {
     if (!ProfileManager::execProfilePicker()) {
         return 0;
     }
+    SpellCheckManager::initializeEnvironment();
 
     BrowserWindow window;
     window.resize(1280, 800);

@@ -27,6 +27,7 @@
 #include "AdBlocker.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
+#include "SpellCheckManager.h"
 #include <QPainter>
 #include <QPixmap>
 #include "DownloadManager.h"
@@ -83,6 +84,14 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_profile->setCachePath(dataDir + "/cache");
     m_profile->setPersistentCookiesPolicy(
         QWebEngineProfile::ForcePersistentCookies);
+    {
+        const BrowserSettings initialSettings = SettingsPage::load();
+        SpellCheckManager::apply(
+            m_profile,
+            initialSettings.spellCheckEnabled,
+            initialSettings.spellCheckLanguage
+        );
+    }
 
     m_adBlocker = new AdBlocker(this);
     m_profile->setUrlRequestInterceptor(m_adBlocker);
@@ -1214,6 +1223,9 @@ protected:
             if (m_onSave) {
                 QTimer::singleShot(0, this, [fn = m_onSave, url]() { fn(url); });
             }
+        if (url.scheme() == "qbrowse" && url.host() == "settings" &&
+            (url.path() == "/save" || url.path() == "/import-dict")) {
+            if (m_onSave) { m_onSave(url); }
             return false;
         }
         return QWebEnginePage::acceptNavigationRequest(url, type, isMainFrame);
@@ -1230,6 +1242,18 @@ void BrowserWindow::openSettingsPage() {
     auto *page = new SettingsSavePage(
         m_profile,
         [this, view](const QUrl &url) {
+            if (url.path() == "/import-dict") {
+                const QString imported = SpellCheckManager::importDictionary(this);
+                BrowserSettings s = SettingsPage::load();
+                if (!imported.isEmpty()) {
+                    s.spellCheckEnabled = true;
+                    s.spellCheckLanguage = imported;
+                    SettingsPage::save(s);
+                    SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
+                }
+                view->setHtml(SettingsPage::html(s, !imported.isEmpty()), QUrl("qbrowse://settings"));
+                return;
+            }
             QUrlQuery q(url);
             BrowserSettings s = SettingsPage::load();
             s.searchEngine = q.queryItemValue("engine");
@@ -1241,6 +1265,13 @@ void BrowserWindow::openSettingsPage() {
             s.theme = Theme::modeToString(Theme::parseMode(q.queryItemValue("theme")));
             SettingsPage::save(s);
             applyTheme(s.theme, view);
+            s.spellCheckEnabled = q.hasQueryItem("spellcheck");
+            const QString spellLang = q.queryItemValue("spelllang").trimmed();
+            if (!spellLang.isEmpty()) {
+                s.spellCheckLanguage = spellLang;
+            }
+            SettingsPage::save(s);
+            SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
             view->setHtml(SettingsPage::html(s, true), QUrl("qbrowse://settings"));
         },

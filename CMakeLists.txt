@@ -64,6 +64,8 @@ qt_add_executable(quanalv-browse
     src/ViewSourceHelper.cpp
     src/ProfileManager.h
     src/ProfileManager.cpp
+    src/SpellCheckManager.h
+    src/SpellCheckManager.cpp
     src/NewTabPage.h
     src/NewTabPage.cpp
     src/Theme.h

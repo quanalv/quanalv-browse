@@ -1,5 +1,6 @@
 #include "SettingsPage.h"
 #include "Theme.h"
+#include "SpellCheckManager.h"
 
 #include <QSettings>
 #include <QUrlQuery>
@@ -19,6 +20,11 @@ BrowserSettings SettingsPage::load() {
     s.restoreSession = store.value("startup/restoreSession", true).toBool();
     s.language = store.value("ui/language", "en").toString() == "es" ? "es" : "en";
     s.theme = Theme::modeToString(Theme::parseMode(store.value("ui/theme", "light").toString()));
+    s.spellCheckEnabled = store.value("spellcheck/enabled", true).toBool();
+    s.spellCheckLanguage = store.value("spellcheck/language", "en-US").toString().trimmed();
+    if (s.spellCheckLanguage.isEmpty()) {
+        s.spellCheckLanguage = "en-US";
+    }
     return s;
 }
 
@@ -32,6 +38,10 @@ void SettingsPage::save(const BrowserSettings &settings) {
     store.setValue("startup/restoreSession", settings.restoreSession);
     store.setValue("ui/language", settings.language == "es" ? "es" : "en");
     store.setValue("ui/theme", Theme::modeToString(Theme::parseMode(settings.theme)));
+    store.setValue("spellcheck/enabled", settings.spellCheckEnabled);
+    store.setValue("spellcheck/language", settings.spellCheckLanguage.trimmed().isEmpty()
+        ? QStringLiteral("en-US")
+        : settings.spellCheckLanguage.trimmed());
     store.sync();
 }
 
@@ -58,6 +68,23 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
     const bool dark = Theme::isDarkActive(Theme::parseMode(settings.theme));
     const QString safeStartup = settings.startupUrl.toHtmlEscaped();
     const QString banner = savedNotice ? "<div class='notice'>Settings saved.</div>" : "";
+    const QString spellChecked = settings.spellCheckEnabled ? "checked" : "";
+    const QStringList dicts = SpellCheckManager::availableDictionaries();
+    QString dictOptions;
+    if (dicts.isEmpty()) {
+        const QString fallback = settings.spellCheckLanguage.isEmpty()
+            ? QStringLiteral("en-US")
+            : settings.spellCheckLanguage;
+        dictOptions = QString("<option value='%1' selected>%1 (no .bdic found yet)</option>")
+                          .arg(fallback.toHtmlEscaped());
+    } else {
+        for (const QString &dict : dicts) {
+            const QString sel = (dict == settings.spellCheckLanguage) ? "selected" : "";
+            dictOptions += QString("<option value='%1' %2>%1</option>")
+                               .arg(dict.toHtmlEscaped(), sel);
+        }
+    }
+    const QString safeDictDir = SpellCheckManager::dictionariesDir().toHtmlEscaped();
 
     const QString cssVars = dark
         ? QStringLiteral(
@@ -136,6 +163,15 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
         "          <div class='desc'>Defaults to English unless changed here</div></div>"
         "          <select id='lang' name='lang'><option value='en' {{EN_SEL}}>English (Default)</option>"
         "          <option value='es' {{ES_SEL}}>Español</option></select></div>"
+        "          <select name='lang'><option value='en' %6>English (Default)</option>"
+        "          <option value='es' %7>Español</option></select></div>"
+        "        <div class='section-head'>Spellcheck</div>"
+        "        <div class='row'><div><div class='label'>Enable spellcheck</div>"
+        "          <div class='desc'>Underline misspelled words in text inputs and suggest corrections</div></div>"
+        "          <input type='checkbox' name='spellcheck' value='1' %9></div>"
+        "        <div class='row'><div><div class='label'>Dictionary (.bdic)</div>"
+        "          <div class='desc'>Folder: %11 &nbsp;|&nbsp; <a href='qbrowse://settings/import-dict' style='color:#102542;font-weight:600;'>Import .bdic...</a></div></div>"
+        "          <select name='spelllang'>%10</select></div>"
         "        <div class='actions'><button type='submit'>Save settings</button></div>"
         "      </form>"
         "    </main>"
@@ -170,4 +206,7 @@ QString SettingsPage::html(const BrowserSettings &settings, bool savedNotice) {
     out.replace(QStringLiteral("{{EN_SEL}}"), enSel);
     out.replace(QStringLiteral("{{ES_SEL}}"), esSel);
     return out;
+        "</div></body></html>"
+    ).arg(banner, googleSel, ddgSel, safeStartup, bmChecked, enSel, esSel, restoreChecked)
+     .arg(spellChecked, dictOptions, safeDictDir);
 }
