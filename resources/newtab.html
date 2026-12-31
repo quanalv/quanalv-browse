@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <title>New Tab</title>
+  <link rel="icon" type="image/png" href="quanalv-browse.png">
   <style>
     * { box-sizing: border-box; border-radius: 0px; }
     :root {
@@ -34,6 +35,8 @@
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      display: flex;
+      flex-direction: column;
     }
     .topbar {
       display: flex;
@@ -44,8 +47,32 @@
     }
     #date { font-size: 12px; color: var(--muted); }
     #clock { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-    .wrap { max-width: 720px; margin: 84px auto 0 auto; padding: 0 24px 48px 24px; }
-    .search-row { display: flex; margin-bottom: 40px; }
+    .center-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding: 12px 24px 28px 24px;
+    }
+    .search-wrap {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 32px;
+    }
+    .qb-logo {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+    }
+    .search-row {
+      flex: 1;
+      display: flex;
+    }
     #q {
       flex: 1; height: 44px; padding: 0 14px;
       background: var(--surface); color: var(--text);
@@ -59,6 +86,10 @@
       font-size: 14px; font-weight: 600; cursor: pointer;
     }
     #go:hover { background: var(--accent-hover); }
+    .qa-section {
+      width: 100%;
+      max-width: 720px;
+    }
     .qa-head {
       display: flex; justify-content: space-between; align-items: center;
       margin-bottom: 12px; padding-bottom: 6px;
@@ -70,7 +101,6 @@
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: 10px;
-      margin-bottom: 18px;
     }
     .tile {
       position: relative; display: flex; flex-direction: column; justify-content: center;
@@ -92,22 +122,56 @@
       font-size: 12px; cursor: pointer;
     }
     .rm:hover { color: #DC2626; }
-    .add-form { display: flex; gap: 8px; }
-    .add-form input {
-      flex: 1; height: 36px; padding: 0 11px;
+    .bottom-dock {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 12px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+    }
+    .bottom-row {
+      width: 100%;
+      max-width: 720px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .links { display: flex; gap: 16px; font-size: 12px; }
+    .links a { color: var(--muted); text-decoration: none; }
+    .links a:hover { color: var(--text); }
+    .toggle-btn {
+      height: 32px; padding: 0 12px;
+      background: var(--bg); color: var(--text);
+      border: 1px solid var(--input-border);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .toggle-btn:hover { background: var(--surface-hover); border-color: #5A9FE6; }
+    .add-box {
+      width: 100%;
+      max-width: 720px;
+      display: none;
+      gap: 8px;
+      padding: 10px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+    }
+    .add-box.open { display: flex; }
+    .add-box input {
+      flex: 1; height: 34px; padding: 0 10px;
       background: var(--surface); color: var(--text);
       border: 1px solid var(--input-border); font-size: 13px; outline: none;
     }
-    .add-form button {
-      height: 36px; padding: 0 16px;
-      background: var(--surface); color: var(--text);
-      border: 1px solid var(--input-border);
-      font-size: 13px; font-weight: 600; cursor: pointer;
+    .add-box button {
+      height: 34px; padding: 0 14px;
+      background: var(--accent); color: #FFFFFF;
+      border: 1px solid var(--accent);
+      font-size: 12px; font-weight: 600; cursor: pointer;
     }
-    .add-form button:hover { background: var(--surface-hover); border-color: #5A9FE6; }
-    .links { display: flex; gap: 16px; margin-top: 26px; font-size: 12px; }
-    .links a { color: var(--muted); text-decoration: none; }
-    .links a:hover { color: var(--text); }
+    .add-box button:hover { background: var(--accent-hover); }
   </style>
 </head>
 <body>
@@ -116,32 +180,42 @@
     <span id="clock"></span>
   </header>
 
-  <main class="wrap">
-    <form class="search-row" id="searchForm">
-      <input id="q" type="text" placeholder="Search The Web" autocomplete="off" autofocus>
-      <button id="go" type="submit">Search</button>
-    </form>
-
-    <div class="qa-head">
-      <span>Quick Access</span>
-      <span id="qaCount"></span>
+  <main class="center-stage">
+    <div class="search-wrap">
+      <img class="qb-logo" src="quanalv-browse.png" alt="Quanalv Browse">
+      <form class="search-row" id="searchForm">
+        <input id="q" type="text" placeholder="Search The Web" autocomplete="off" autofocus>
+        <button id="go" type="submit">Search</button>
+      </form>
     </div>
-    <div class="grid" id="grid"></div>
 
-    <form class="add-form" id="addForm">
+    <section class="qa-section">
+      <div class="qa-head">
+        <span>Quick Access</span>
+        <span id="qaCount"></span>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <footer class="bottom-dock">
+    <form class="add-box" id="addForm">
       <input id="qaTitle" type="text" placeholder="Name">
       <input id="qaUrl" type="text" placeholder="https://example.com">
-      <button type="submit">Add</button>
+      <button type="submit">Save</button>
     </form>
 
-    <nav class="links">
-      <a href="qbrowse://bookmarks">Bookmarks</a>
-      <a href="qbrowse://history">History</a>
-      <a href="qbrowse://downloads">Downloads</a>
-      <a href="qbrowse://settings">Settings</a>
-      <a href="qbrowse://updates">Updates</a>
-    </nav>
-  </main>
+    <div class="bottom-row">
+      <nav class="links">
+        <a href="qbrowse://bookmarks">Bookmarks</a>
+        <a href="qbrowse://history">History</a>
+        <a href="qbrowse://downloads">Downloads</a>
+        <a href="qbrowse://settings">Settings</a>
+        <a href="qbrowse://updates">Updates</a>
+      </nav>
+      <button class="toggle-btn" id="toggleAddBtn" type="button">+ Add</button>
+    </div>
+  </footer>
 
   <script>
     const KEY = "quanalv_quick_access_v1";
@@ -229,6 +303,14 @@
       });
     }
 
+    const addForm = document.getElementById("addForm");
+    const toggleAddBtn = document.getElementById("toggleAddBtn");
+    toggleAddBtn.addEventListener("click", () => {
+      const opened = addForm.classList.toggle("open");
+      toggleAddBtn.textContent = opened ? "Close" : "+ Add";
+      if (opened) document.getElementById("qaTitle").focus();
+    });
+
     document.getElementById("searchForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = document.getElementById("q").value.trim();
@@ -240,7 +322,7 @@
       }
     });
 
-    document.getElementById("addForm").addEventListener("submit", (e) => {
+    addForm.addEventListener("submit", (e) => {
       e.preventDefault();
       const titleInput = document.getElementById("qaTitle");
       const urlInput = document.getElementById("qaUrl");
@@ -251,6 +333,8 @@
       saveItems(items);
       titleInput.value = "";
       urlInput.value = "";
+      addForm.classList.remove("open");
+      toggleAddBtn.textContent = "+ Add";
       render();
     });
 
