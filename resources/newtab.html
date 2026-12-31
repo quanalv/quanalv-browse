@@ -391,7 +391,7 @@
       if (/^https?:\/\//i.test(val) || (/^[^\s]+\.[^\s]{2,}$/.test(val) && !val.includes(" "))) {
         window.location.href = normalizeUrl(val);
       } else {
-        window.location.href = "https://google.com" + encodeURIComponent(val);
+        window.location.href = "https://google.com/search?q=" + encodeURIComponent(val);
       }
     });
 
