@@ -1,21 +1,15 @@
 #include "NewTabPage.h"
 
-#include <QCoreApplication>
-#include <QDir>
-#include <QFileInfo>
+namespace NewTabPage {
 
-QUrl NewTabPage::url() {
-    const QString installed = QCoreApplication::applicationDirPath() + "/resources/newtab.html";
-    if (QFileInfo::exists(installed)) {
-        return QUrl::fromLocalFile(QFileInfo(installed).absoluteFilePath());
-    }
-    const QString local = QDir::currentPath() + "/resources/newtab.html";
-    return QUrl::fromLocalFile(QFileInfo(local).absoluteFilePath());
+QUrl url() {
+    return QUrl(QStringLiteral("qrc:/newtab.html"));
 }
 
-bool NewTabPage::isNewTabUrl(const QUrl &url) {
-    if (!url.isLocalFile()) {
-        return url.scheme() == "qbrowse" && url.host() == "newtab";
-    }
-    return url.toLocalFile().endsWith("/resources/newtab.html", Qt::CaseInsensitive);
+bool isNewTabUrl(const QUrl &candidate) {
+    return candidate == url() ||
+           (candidate.scheme() == QLatin1String("qrc") &&
+            candidate.path() == QLatin1String("/newtab.html"));
 }
+
+} // namespace NewTabPage
