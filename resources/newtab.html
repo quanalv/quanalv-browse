@@ -1,157 +1,119 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
   <meta charset="utf-8">
   <title>New Tab</title>
   <style>
     * { box-sizing: border-box; border-radius: 0px; }
+    :root {
+      --bg: #F5F7FB;
+      --surface: #FFFFFF;
+      --surface-hover: #EBF3FE;
+      --text: #0F172A;
+      --muted: #64748B;
+      --border: #CBD5E1;
+      --input-border: #94A3B8;
+      --accent: #102542;
+      --accent-hover: #1E3A5F;
+    }
+    html[data-theme="dark"] {
+      --bg: #121821;
+      --surface: #17202C;
+      --surface-hover: #1D2B3D;
+      --text: #F1F5F9;
+      --muted: #94A3B8;
+      --border: #2B394C;
+      --input-border: #334155;
+      --accent: #1B4370;
+      --accent-hover: #265994;
+    }
     html, body {
       margin: 0;
       padding: 0;
       min-height: 100vh;
-      background: #F5F7FB;
-      color: #0F172A;
+      background: var(--bg);
+      color: var(--text);
       font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
     }
     .topbar {
       display: flex;
       justify-content: flex-end;
-      align-items: center;
-      padding: 14px 24px;
+      align-items: baseline;
+      gap: 12px;
+      padding: 16px 26px;
     }
-    #clock {
-      font-size: 14px;
-      font-weight: 600;
-      color: #334155;
-      font-variant-numeric: tabular-nums;
-    }
-    .wrap {
-      max-width: 720px;
-      margin: 72px auto 0 auto;
-      padding: 0 24px 48px 24px;
-    }
-    .search-row {
-      display: flex;
-      gap: 0;
-      margin-bottom: 36px;
-    }
+    #date { font-size: 12px; color: var(--muted); }
+    #clock { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+    .wrap { max-width: 720px; margin: 84px auto 0 auto; padding: 0 24px 48px 24px; }
+    .search-row { display: flex; margin-bottom: 40px; }
     #q {
-      flex: 1;
-      height: 44px;
-      padding: 0 14px;
-      background: #FFFFFF;
-      color: #0F172A;
-      border: 1px solid #94A3B8;
-      font-size: 15px;
-      outline: none;
+      flex: 1; height: 44px; padding: 0 14px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--input-border); font-size: 15px; outline: none;
     }
-    #q:focus { border-color: #102542; }
+    #q:focus { border-color: #5A9FE6; }
     #go {
-      height: 44px;
-      padding: 0 20px;
-      background: #102542;
-      color: #FFFFFF;
-      border: 1px solid #0B192C;
-      border-left: none;
-      font-size: 14px;
-      font-weight: 600;
-      cursor: pointer;
+      height: 44px; padding: 0 22px;
+      background: var(--accent); color: #FFFFFF;
+      border: 1px solid var(--accent); border-left: none;
+      font-size: 14px; font-weight: 600; cursor: pointer;
     }
+    #go:hover { background: var(--accent-hover); }
     .qa-head {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      font-size: 12px;
-      font-weight: 700;
-      color: #475569;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 12px; padding-bottom: 6px;
+      border-bottom: 1px solid var(--border);
+      font-size: 11px; font-weight: 700; color: var(--muted);
+      text-transform: uppercase; letter-spacing: 0.06em;
     }
     .grid {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
       gap: 10px;
       margin-bottom: 18px;
     }
     .tile {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: center;
-      padding: 14px 12px;
-      background: #FFFFFF;
-      border: 1px solid #CBD5E1;
-      color: #0F172A;
-      text-decoration: none;
-      min-height: 62px;
+      position: relative; display: flex; flex-direction: column; justify-content: center;
+      padding: 13px 12px; background: var(--surface); border: 1px solid var(--border);
+      color: var(--text); text-decoration: none; min-height: 60px;
     }
-    .tile:hover {
-      background: #EBF3FE;
-      border-color: #102542;
-    }
+    .tile:hover { background: var(--surface-hover); border-color: #5A9FE6; }
     .tile-title {
-      font-size: 13px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      padding-right: 16px;
+      font-size: 13px; font-weight: 600;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 18px;
     }
     .tile-host {
-      font-size: 11px;
-      color: #64748B;
-      margin-top: 3px;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      font-size: 11px; color: var(--muted); margin-top: 3px;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .rm {
-      position: absolute;
-      top: 4px;
-      right: 4px;
-      width: 18px;
-      height: 18px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: #64748B;
-      font-size: 12px;
-      cursor: pointer;
+      position: absolute; top: 4px; right: 4px; width: 18px; height: 18px;
+      padding: 0; border: none; background: transparent; color: var(--muted);
+      font-size: 12px; cursor: pointer;
     }
-    .rm:hover { color: #991B1B; }
-    .add-form {
-      display: flex;
-      gap: 8px;
-    }
+    .rm:hover { color: #DC2626; }
+    .add-form { display: flex; gap: 8px; }
     .add-form input {
-      flex: 1;
-      height: 36px;
-      padding: 0 10px;
-      background: #FFFFFF;
-      color: #0F172A;
-      border: 1px solid #CBD5E1;
-      font-size: 13px;
+      flex: 1; height: 36px; padding: 0 11px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--input-border); font-size: 13px; outline: none;
     }
     .add-form button {
-      height: 36px;
-      padding: 0 14px;
-      background: #FFFFFF;
-      color: #0F172A;
-      border: 1px solid #94A3B8;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      height: 36px; padding: 0 16px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--input-border);
+      font-size: 13px; font-weight: 600; cursor: pointer;
     }
-    .add-form button:hover {
-      background: #E2E8F0;
-      border-color: #102542;
-    }
+    .add-form button:hover { background: var(--surface-hover); border-color: #5A9FE6; }
+    .links { display: flex; gap: 16px; margin-top: 26px; font-size: 12px; }
+    .links a { color: var(--muted); text-decoration: none; }
+    .links a:hover { color: var(--text); }
   </style>
 </head>
 <body>
   <header class="topbar">
-    <div id="clock"></div>
+    <span id="date"></span>
+    <span id="clock"></span>
   </header>
 
   <main class="wrap">
@@ -162,24 +124,38 @@
 
     <div class="qa-head">
       <span>Quick Access</span>
+      <span id="qaCount"></span>
     </div>
     <div class="grid" id="grid"></div>
 
     <form class="add-form" id="addForm">
-      <input id="qaTitle" type="text" placeholder="Search The Web">
-      <input id="qaUrl" type="text" placeholder="Search The Web">
+      <input id="qaTitle" type="text" placeholder="Name">
+      <input id="qaUrl" type="text" placeholder="https://example.com">
       <button type="submit">Add</button>
     </form>
+
+    <nav class="links">
+      <a href="qbrowse://bookmarks">Bookmarks</a>
+      <a href="qbrowse://history">History</a>
+      <a href="qbrowse://downloads">Downloads</a>
+      <a href="qbrowse://settings">Settings</a>
+      <a href="qbrowse://updates">Updates</a>
+    </nav>
   </main>
 
   <script>
     const KEY = "quanalv_quick_access_v1";
 
     function updateClock() {
-      const el = document.getElementById("clock");
-      if (!el) return;
       const now = new Date();
-      el.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      const clockEl = document.getElementById("clock");
+      const dateEl = document.getElementById("date");
+      if (clockEl) {
+        clockEl.textContent = now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+      }
+      if (dateEl) {
+        dateEl.textContent = now.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      }
     }
 
     function normalizeUrl(raw) {
@@ -196,16 +172,6 @@
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) return parsed;
         }
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k && /quick|shortcut|tile|speed/i.test(k)) {
-            const alt = JSON.parse(localStorage.getItem(k) || "null");
-            if (Array.isArray(alt) && alt.length > 0) {
-              localStorage.setItem(KEY, JSON.stringify(alt));
-              return alt;
-            }
-          }
-        }
       } catch (_) {}
       return [];
     }
@@ -218,8 +184,10 @@
 
     function render() {
       const grid = document.getElementById("grid");
+      const count = document.getElementById("qaCount");
       if (!grid) return;
       const items = loadItems();
+      if (count) count.textContent = items.length ? items.length + " saved" : "";
       grid.innerHTML = "";
       items.forEach((item, idx) => {
         const href = normalizeUrl(item.url);
