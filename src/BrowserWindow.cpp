@@ -1,3 +1,4 @@
+#include <QApplication>
 #include <QSettings>
 #include <QTimer>
 #include "UpdatesPage.h"
@@ -265,14 +266,14 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_tabs = new QTabWidget(this);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
-    m_tabs->setStyleSheet(Theme::tabWidgetStyleSheet());
+    m_tabs->setObjectName("quanalvTabs");
     auto *centralHost = new QWidget(this);
     auto *centralLayout = new QVBoxLayout(centralHost);
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
     centralLayout->addWidget(m_tabs, 1);
         centralHost = new QWidget(this);
-    centralHost->setStyleSheet("background: #FFFFFF;");
+    centralHost->setObjectName("quanalvCentralHost");
     centralLayout = new QVBoxLayout(centralHost);
     centralLayout->setContentsMargins(0, 0, 0, 0);
     centralLayout->setSpacing(0);
@@ -286,12 +287,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     urlLayout->setSpacing(0);
     m_addressBar->setParent(urlBand);
     m_addressBar->setFixedHeight(26);
-    m_addressBar->setStyleSheet(
-        "QLineEdit { background: #FFFFFF; color: #0F172A; border: 1px solid #94A3B8; "
-        "border-radius: 0px; padding: 2px 8px; font-size: 13px; "
-        "selection-background-color: #102542; selection-color: #FFFFFF; }"
-        "QLineEdit:focus { border-color: #102542; }"
-    );
+    m_addressBar->setObjectName("quanalvAddressBar");
     m_addressBar->setVisible(true);
     m_addressBar->show();
         const QString logoPath = QCoreApplication::applicationDirPath() + "/resources/quanalv-browse.png";
@@ -319,7 +315,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     auto *actionBar = new QWidget(centralHost);
     actionBar->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
     actionBar->setFixedHeight(48);
-    actionBar->setStyleSheet("background: #F8FAFC; border-bottom: 1px solid #CBD5E1;");
+    actionBar->setObjectName("quanalvBottomBar");
     auto *actionLayout = new QHBoxLayout(actionBar);
     actionLayout->setContentsMargins(6, 3, 6, 3);
     actionLayout->setSpacing(4);
@@ -393,19 +389,12 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     actionLayout->addWidget(divider);
     actionLayout->addStretch(1);
 
-    for (QToolButton *b : otherBtns) {
+        for (QToolButton *b : otherBtns) {
         b->setParent(actionBar);
         b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
         b->setIconSize(QSize(16, 16));
         b->setFixedHeight(42);
-        b->setMinimumWidth(58);
-        b->setStyleSheet(
-            "QToolButton { "
-            "  background: #FFFFFF; color: #0F172A; font-size: 10px; font-weight: 600; "
-            "  border: 1px solid #CBD5E1; border-radius: 0px; padding: 2px 6px; "
-            "}"
-            "QToolButton:hover { background: #E2E8F0; border-color: #102542; }"
-        );
+        b->setMinimumWidth(64);
         b->setVisible(true);
         b->show();
         actionLayout->addWidget(b);
@@ -422,23 +411,7 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     m_tabs->tabBar()->setDrawBase(false);
     m_tabs->tabBar()->setExpanding(false);
     m_tabs->tabBar()->setElideMode(Qt::ElideRight);
-    m_tabs->setStyleSheet(
-        "QTabWidget { background: #FFFFFF; border: none; }"
-        "QTabWidget::pane { border: none; border-top: 1px solid #CBD5E1; margin: 0px; padding: 0px; background: #FFFFFF; }"
-        "QTabWidget::tab-bar { alignment: left; left: 0px; top: 0px; background: #F1F5F9; }"
-        "QTabBar { background: #F1F5F9; color: #0F172A; }"
-        "QTabBar::tab { margin-top: 0px; margin-bottom: 0px; "
-        "  background: #E2E8F0; color: #0F172A; font-size: 12px; font-weight: 500; "
-        "  border: 1px solid #CBD5E1; border-bottom: none; border-radius: 0px; "
-        "  padding: 6px 14px; margin-right: 2px; min-width: 90px; max-width: 210px; "
-        "}"
-        "QTabBar::tab:selected { "
-        "  background: #FFFFFF; color: #0B192C; font-weight: 700; "
-        "  border-top: 2px solid #102542; border-left: 1px solid #CBD5E1; "
-        "  border-right: 1px solid #CBD5E1; border-bottom: 1px solid #FFFFFF; "
-        "}"
-        "QTabBar::tab:hover:!selected { background: #F8FAFC; color: #0B192C; }"
-    );
+    m_tabs->setObjectName("quanalvTabs");
 
     auto *loadBar = new QProgressBar(centralHost);
     loadBar->setObjectName("quanalvLoadBar");
