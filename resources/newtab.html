@@ -119,6 +119,7 @@
     .qa-section {
       width: 100%;
       max-width: 720px;
+      margin-top: 24px;
     }
     .qa-head {
       display: flex;
@@ -169,6 +170,7 @@
     .add-box {
       width: 100%;
       max-width: 720px;
+      margin-top: 10px;
       display: none;
       gap: 8px;
       padding: 10px;
@@ -191,8 +193,8 @@
     .links {
       width: 100%;
       max-width: 720px;
-      padding-top: 8px;
-      border-top: 1px solid var(--border);
+      padding-top: 0px;
+      border-top: none;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -226,9 +228,6 @@
         <button id="go" type="submit">Search</button>
       </form>
     </div>
-  </main>
-
-  <footer class="bottom-dock">
     <section class="qa-section">
       <div class="qa-head">
         <span class="qa-title" id="qaHeading">Quick Access</span>
@@ -242,6 +241,9 @@
       <input id="qaUrl" type="text" placeholder="https://example.com">
       <button type="submit">Save</button>
     </form>
+  </main>
+
+  <footer class="bottom-dock">
 
     <nav class="links">
       <a href="qbrowse://bookmarks">Bookmarks</a>
