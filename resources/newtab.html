@@ -43,7 +43,7 @@
       justify-content: flex-end;
       align-items: baseline;
       gap: 12px;
-      padding: 16px 26px;
+      padding: 16px 26px 8px 26px;
     }
     #date { font-size: 12px; color: var(--muted); }
     #clock { font-size: 14px; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
@@ -53,7 +53,32 @@
       flex-direction: column;
       justify-content: center;
       align-items: center;
-      padding: 12px 24px 28px 24px;
+      padding: 8px 24px 24px 24px;
+    }
+    .fact-box {
+      width: 100%;
+      max-width: 720px;
+      margin-bottom: 24px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 14px;
+    }
+    .fact-label {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-bottom: 4px;
+    }
+    .fact-text {
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text);
     }
     .search-wrap {
       width: 100%;
@@ -61,7 +86,6 @@
       display: flex;
       align-items: center;
       gap: 12px;
-      margin-bottom: 32px;
     }
     .qb-logo {
       width: 44px;
@@ -69,10 +93,7 @@
       flex-shrink: 0;
       border: 1px solid var(--border);
     }
-    .search-row {
-      flex: 1;
-      display: flex;
-    }
+    .search-row { flex: 1; display: flex; }
     #q {
       flex: 1; height: 44px; padding: 0 14px;
       background: var(--surface); color: var(--text);
@@ -86,26 +107,42 @@
       font-size: 14px; font-weight: 600; cursor: pointer;
     }
     #go:hover { background: var(--accent-hover); }
+    .bottom-dock {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 14px 24px 12px 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+    }
     .qa-section {
       width: 100%;
       max-width: 720px;
     }
     .qa-head {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 12px; padding-bottom: 6px;
-      border-bottom: 1px solid var(--border);
-      font-size: 11px; font-weight: 700; color: var(--muted);
-      text-transform: uppercase; letter-spacing: 0.06em;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 10px;
+    }
+    .qa-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
     }
     .grid {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-      gap: 10px;
+      gap: 8px;
     }
     .tile {
       position: relative; display: flex; flex-direction: column; justify-content: center;
-      padding: 13px 12px; background: var(--surface); border: 1px solid var(--border);
-      color: var(--text); text-decoration: none; min-height: 60px;
+      padding: 10px 12px; background: var(--bg); border: 1px solid var(--border);
+      color: var(--text); text-decoration: none; min-height: 52px;
     }
     .tile:hover { background: var(--surface-hover); border-color: #5A9FE6; }
     .tile-title {
@@ -113,7 +150,7 @@
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding-right: 18px;
     }
     .tile-host {
-      font-size: 11px; color: var(--muted); margin-top: 3px;
+      font-size: 11px; color: var(--muted); margin-top: 2px;
       white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
     }
     .rm {
@@ -122,32 +159,11 @@
       font-size: 12px; cursor: pointer;
     }
     .rm:hover { color: #DC2626; }
-    .bottom-dock {
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-      padding: 12px 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 10px;
-    }
-    .bottom-row {
-      width: 100%;
-      max-width: 720px;
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      flex-wrap: wrap;
-    }
-    .links { display: flex; gap: 16px; font-size: 12px; }
-    .links a { color: var(--muted); text-decoration: none; }
-    .links a:hover { color: var(--text); }
     .toggle-btn {
-      height: 32px; padding: 0 12px;
+      height: 28px; padding: 0 11px;
       background: var(--bg); color: var(--text);
       border: 1px solid var(--input-border);
-      font-size: 12px; font-weight: 600; cursor: pointer;
+      font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0;
     }
     .toggle-btn:hover { background: var(--surface-hover); border-color: #5A9FE6; }
     .add-box {
@@ -172,6 +188,20 @@
       font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .add-box button:hover { background: var(--accent-hover); }
+    .links {
+      width: 100%;
+      max-width: 720px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 20px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+    .links a { color: var(--muted); text-decoration: none; }
+    .links a:hover { color: var(--text); }
   </style>
 </head>
 <body>
@@ -181,6 +211,14 @@
   </header>
 
   <main class="center-stage">
+    <div class="fact-box">
+      <div>
+        <div class="fact-label">World Wide Web Fact</div>
+        <div class="fact-text" id="webFact"></div>
+      </div>
+      <button class="toggle-btn" id="nextFactBtn" type="button">Next</button>
+    </div>
+
     <div class="search-wrap">
       <img class="qb-logo" src="quanalv-browse.png" alt="Quanalv Browse">
       <form class="search-row" id="searchForm">
@@ -188,37 +226,64 @@
         <button id="go" type="submit">Search</button>
       </form>
     </div>
-
-    <section class="qa-section">
-      <div class="qa-head">
-        <span>Quick Access</span>
-        <span id="qaCount"></span>
-      </div>
-      <div class="grid" id="grid"></div>
-    </section>
   </main>
 
   <footer class="bottom-dock">
+    <section class="qa-section">
+      <div class="qa-head">
+        <span class="qa-title" id="qaHeading">Quick Access</span>
+        <button class="toggle-btn" id="toggleAddBtn" type="button">+ Add</button>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+
     <form class="add-box" id="addForm">
       <input id="qaTitle" type="text" placeholder="Name">
       <input id="qaUrl" type="text" placeholder="https://example.com">
       <button type="submit">Save</button>
     </form>
 
-    <div class="bottom-row">
-      <nav class="links">
-        <a href="qbrowse://bookmarks">Bookmarks</a>
-        <a href="qbrowse://history">History</a>
-        <a href="qbrowse://downloads">Downloads</a>
-        <a href="qbrowse://settings">Settings</a>
-        <a href="qbrowse://updates">Updates</a>
-      </nav>
-      <button class="toggle-btn" id="toggleAddBtn" type="button">+ Add</button>
-    </div>
+    <nav class="links">
+      <a href="qbrowse://bookmarks">Bookmarks</a>
+      <a href="qbrowse://history">History</a>
+      <a href="qbrowse://downloads">Downloads</a>
+      <a href="qbrowse://settings">Settings</a>
+      <a href="qbrowse://updates">Updates</a>
+    </nav>
   </footer>
 
   <script>
     const KEY = "quanalv_quick_access_v1";
+    const FACT_IDX_KEY = "quanalv_web_fact_idx";
+    const WEB_FACTS = [
+      "Tim Berners-Lee wrote the first World Wide Web proposal at CERN in March 1989.",
+      "The first website, info.cern.ch, went live on the public internet in August 1991.",
+      "The original web browser built on a NeXT computer was called WorldWideWeb before being renamed Nexus.",
+      "Early HTML 1.0 had fewer than 20 tags and did not support inline images until Mosaic added the img tag in 1993.",
+      "CERN released the World Wide Web software into the public domain on April 30, 1993.",
+      "The HTTP 404 status code tells browsers the server answered, but the requested page could not be found.",
+      "The first webcam started at Cambridge University in 1991 to check whether the Trojan Room coffee pot was full.",
+      "URL stands for Uniform Resource Locator and combines a scheme, host name, and path to address any resource."
+    ];
+
+    let currentFactIdx = 0;
+    function showFact(step) {
+      const el = document.getElementById("webFact");
+      if (!el) return;
+      if (step === 0) {
+        let prev = -1;
+        try {
+          prev = parseInt(localStorage.getItem(FACT_IDX_KEY) || "-1", 10);
+        } catch (_) {}
+        currentFactIdx = Number.isFinite(prev) ? (prev + 1) % WEB_FACTS.length : 0;
+      } else {
+        currentFactIdx = (currentFactIdx + step + WEB_FACTS.length) % WEB_FACTS.length;
+      }
+      try {
+        localStorage.setItem(FACT_IDX_KEY, String(currentFactIdx));
+      } catch (_) {}
+      el.textContent = WEB_FACTS[currentFactIdx];
+    }
 
     function updateClock() {
       const now = new Date();
@@ -258,10 +323,12 @@
 
     function render() {
       const grid = document.getElementById("grid");
-      const count = document.getElementById("qaCount");
+      const heading = document.getElementById("qaHeading");
       if (!grid) return;
       const items = loadItems();
-      if (count) count.textContent = items.length ? items.length + " saved" : "";
+      if (heading) {
+        heading.textContent = items.length ? "Quick Access (" + items.length + ")" : "Quick Access";
+      }
       grid.innerHTML = "";
       items.forEach((item, idx) => {
         const href = normalizeUrl(item.url);
@@ -311,6 +378,8 @@
       if (opened) document.getElementById("qaTitle").focus();
     });
 
+    document.getElementById("nextFactBtn").addEventListener("click", () => showFact(1));
+
     document.getElementById("searchForm").addEventListener("submit", (e) => {
       e.preventDefault();
       const val = document.getElementById("q").value.trim();
@@ -344,6 +413,7 @@
     });
     window.addEventListener("pageshow", render);
     window.addEventListener("storage", render);
+    showFact(0);
     updateClock();
     setInterval(updateClock, 15000);
     render();
