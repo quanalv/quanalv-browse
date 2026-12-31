@@ -76,11 +76,7 @@
       letter-spacing: 0.06em;
       margin-bottom: 4px;
     }
-    .fact-text {
-      font-size: 13px;
-      line-height: 1.45;
-      color: var(--text);
-    }
+    .fact-text { font-size: 13px; line-height: 1.45; color: var(--text); }
     .search-wrap {
       width: 100%;
       max-width: 720px;
@@ -108,15 +104,6 @@
       font-size: 14px; font-weight: 600; cursor: pointer;
     }
     #go:hover { background: var(--accent-hover); }
-    .bottom-dock {
-      border-top: 1px solid var(--border);
-      background: var(--surface);
-      padding: 14px 24px 12px 24px;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 12px;
-    }
     .qa-section {
       width: 100%;
       max-width: 720px;
@@ -144,7 +131,7 @@
     }
     .tile {
       position: relative; display: flex; flex-direction: column; justify-content: center;
-      padding: 10px 12px; background: var(--bg); border: 1px solid var(--border);
+      padding: 10px 12px; background: var(--surface); border: 1px solid var(--border);
       color: var(--text); text-decoration: none; min-height: 52px;
     }
     .tile:hover { background: var(--surface-hover); border-color: #5A9FE6; }
@@ -164,7 +151,7 @@
     .rm:hover { color: #DC2626; }
     .toggle-btn {
       height: 28px; padding: 0 11px;
-      background: var(--bg); color: var(--text);
+      background: var(--surface); color: var(--text);
       border: 1px solid var(--input-border);
       font-size: 12px; font-weight: 600; cursor: pointer; flex-shrink: 0;
     }
@@ -176,13 +163,13 @@
       display: none;
       gap: 8px;
       padding: 10px;
-      background: var(--bg);
+      background: var(--surface);
       border: 1px solid var(--border);
     }
     .add-box.open { display: flex; }
     .add-box input {
       flex: 1; height: 34px; padding: 0 10px;
-      background: var(--surface); color: var(--text);
+      background: var(--bg); color: var(--text);
       border: 1px solid var(--input-border); font-size: 13px; outline: none;
     }
     .add-box button {
@@ -192,11 +179,16 @@
       font-size: 12px; font-weight: 600; cursor: pointer;
     }
     .add-box button:hover { background: var(--accent-hover); }
+    .bottom-dock {
+      border-top: 1px solid var(--border);
+      background: var(--surface);
+      padding: 12px 24px;
+      display: flex;
+      justify-content: center;
+    }
     .links {
       width: 100%;
       max-width: 720px;
-      padding-top: 0px;
-      border-top: none;
       display: flex;
       justify-content: center;
       align-items: center;
@@ -230,6 +222,7 @@
         <button id="go" type="submit">Search</button>
       </form>
     </div>
+
     <section class="qa-section">
       <div class="qa-head">
         <span class="qa-title" id="qaHeading">Quick Access</span>
@@ -246,7 +239,6 @@
   </main>
 
   <footer class="bottom-dock">
-
     <nav class="links">
       <a href="qbrowse://bookmarks">Bookmarks</a>
       <a href="qbrowse://history">History</a>
@@ -276,16 +268,12 @@
       if (!el) return;
       if (step === 0) {
         let prev = -1;
-        try {
-          prev = parseInt(localStorage.getItem(FACT_IDX_KEY) || "-1", 10);
-        } catch (_) {}
+        try { prev = parseInt(localStorage.getItem(FACT_IDX_KEY) || "-1", 10); } catch (_) {}
         currentFactIdx = Number.isFinite(prev) ? (prev + 1) % WEB_FACTS.length : 0;
       } else {
         currentFactIdx = (currentFactIdx + step + WEB_FACTS.length) % WEB_FACTS.length;
       }
-      try {
-        localStorage.setItem(FACT_IDX_KEY, String(currentFactIdx));
-      } catch (_) {}
+      try { localStorage.setItem(FACT_IDX_KEY, String(currentFactIdx)); } catch (_) {}
       el.textContent = WEB_FACTS[currentFactIdx];
     }
 
@@ -320,9 +308,7 @@
     }
 
     function saveItems(items) {
-      try {
-        localStorage.setItem(KEY, JSON.stringify(items));
-      } catch (_) {}
+      try { localStorage.setItem(KEY, JSON.stringify(items)); } catch (_) {}
     }
 
     function render() {
