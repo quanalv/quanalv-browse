@@ -25,6 +25,35 @@
 #include <QMessageBox>
 #include <functional>
 #include "BrowserWindow.h"
+#include "SettingsPage.h"
+#include "Theme.h"
+#include <QGuiApplication>
+#include <QStyleHints>
+namespace {
+QString themeQbrowseHtml(QString html) {
+    const Theme::Mode mode = Theme::parseMode(SettingsPage::load().theme);
+    const bool dark = (mode == Theme::Mode::Dark) ||
+        (mode == Theme::Mode::System &&
+         QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark);
+    if (!dark) {
+        return html;
+    }
+    const QString darkCss = QStringLiteral(
+        "<style>"
+        "html, body, .app, .main { background: #1C1C1C !important; color: #F2F2F2 !important; }"
+        ".topbar, .sidebar, .row, .item { background: #242424 !important; color: #F2F2F2 !important; border-color: #383838 !important; }"
+        ".section-head, .list-head, .notice { background: #2A2A2A !important; color: #E5E5E5 !important; border-color: #383838 !important; }"
+        ".brand, .label, .title, h1, h2, h3, a { color: #F2F2F2 !important; }"
+        ".desc, .meta, .host, .val, .top-sub, p { color: #C2C2C2 !important; }"
+        ".nav-item { background: #242424 !important; color: #E5E5E5 !important; border-left-color: #D4D4D4 !important; }"
+        "input, select, textarea { background: #161616 !important; color: #F2F2F2 !important; border: 1px solid #3A3A3A !important; }"
+        "button, .btn { background: #2A2A2A !important; color: #F2F2F2 !important; border: 1px solid #4A4A4A !important; }"
+        "button:hover, .btn:hover { background: #363636 !important; }"
+        "</style></head>"
+    );
+    return html.replace("</head>", darkCss, Qt::CaseInsensitive);
+}
+} // namespace
 #include "AdBlocker.h"
 #include "BookmarkStore.h"
 #include "SettingsPage.h"
@@ -1048,7 +1077,7 @@ void BrowserWindow::openHistoryPage() {
             "</script></body></html>"
         ).arg(items.size()).arg(rows);
 
-        view->setHtml(html, QUrl("qbrowse://history"));
+        view->setHtml(themeQbrowseHtml(html), QUrl("qbrowse://history"));
     };
 
     auto *view = new QWebEngineView(this);
@@ -1170,7 +1199,7 @@ void BrowserWindow::openDownloadsPage() {
         const QString html = m_downloadStore
             ? m_downloadStore->renderFullPageHtml()
             : m_downloads->renderPageHtml();
-        view->setHtml(html, QUrl("qbrowse://downloads"));
+        view->setHtml(themeQbrowseHtml(html), QUrl("qbrowse://downloads"));
     };
 
     connect(m_downloads, &DownloadManager::downloadsChanged, view, refreshView);
@@ -1233,7 +1262,7 @@ void BrowserWindow::openSettingsPage() {
                     SettingsPage::save(s);
                     SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
                 }
-                view->setHtml(SettingsPage::html(s, !imported.isEmpty()), QUrl("qbrowse://settings"));
+                view->setHtml(themeQbrowseHtml(SettingsPage::html(s, !imported.isEmpty())), QUrl("qbrowse://settings"));
                 return;
             }
             QUrlQuery q(url);
@@ -1255,7 +1284,7 @@ void BrowserWindow::openSettingsPage() {
             SettingsPage::save(s);
             SpellCheckManager::apply(m_profile, s.spellCheckEnabled, s.spellCheckLanguage);
             if (m_bookmarksBar) { m_bookmarksBar->setVisible(s.showBookmarksBar); }
-            view->setHtml(SettingsPage::html(s, true), QUrl("qbrowse://settings"));
+            view->setHtml(themeQbrowseHtml(SettingsPage::html(s, true)), QUrl("qbrowse://settings"));
         },
         view
     );
@@ -1269,7 +1298,7 @@ void BrowserWindow::openSettingsPage() {
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
-    view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+    view->setHtml(themeQbrowseHtml(SettingsPage::html(SettingsPage::load(), false)), QUrl("qbrowse://settings"));
 }
 void BrowserWindow::applyThemeToView(QWebEngineView *view, bool dark, QWebEngineView *skipSettingsView) {
     if (!view || !view->page()) {
@@ -1287,7 +1316,7 @@ void BrowserWindow::applyThemeToView(QWebEngineView *view, bool dark, QWebEngine
             ? QStringLiteral("document.documentElement.setAttribute('data-theme','dark');")
             : QStringLiteral("document.documentElement.setAttribute('data-theme','light');"));
     } else if (isSettings && view != skipSettingsView) {
-        view->setHtml(SettingsPage::html(SettingsPage::load(), false), QUrl("qbrowse://settings"));
+        view->setHtml(themeQbrowseHtml(SettingsPage::html(SettingsPage::load(), false)), QUrl("qbrowse://settings"));
     }
 }
 
@@ -1522,7 +1551,7 @@ void BrowserWindow::openUpdatesPage() {
         m_profile,
         [this, view](const QUrl &url) {
             if (url.path() == "/check") {
-                view->setHtml(UpdatesPage::html(UpdatesPage::check(), "Checked origin/main."), QUrl("qbrowse://updates"));
+                view->setHtml(themeQbrowseHtml(UpdatesPage::html(UpdatesPage::check(), "Checked origin/main.")), QUrl("qbrowse://updates"));
                 return;
             }
             if (url.path() == "/install") {
@@ -1539,13 +1568,10 @@ void BrowserWindow::openUpdatesPage() {
                     store.sync();
                 }
                 if (UpdatesPage::launchSelfUpdate(status.repoPath, &err)) {
-                    view->setHtml(
-                        UpdatesPage::html(status, "Updater started — closing to rebuild and relaunch..."),
-                        QUrl("qbrowse://updates")
-                    );
+                    view->setHtml(themeQbrowseHtml(UpdatesPage::html(status, "Updater started — closing to rebuild and relaunch...")), QUrl("qbrowse://updates"));
                     QTimer::singleShot(400, this, []() { QCoreApplication::quit(); });
                 } else {
-                    view->setHtml(UpdatesPage::html(status, err), QUrl("qbrowse://updates"));
+                    view->setHtml(themeQbrowseHtml(UpdatesPage::html(status, err)), QUrl("qbrowse://updates"));
                 }
             }
         },
@@ -1557,7 +1583,7 @@ void BrowserWindow::openUpdatesPage() {
     connect(view, &QWebEngineView::urlChanged, this, [this, view](const QUrl &changedUrl) {
         if (view == currentView()) { m_addressBar->setText(changedUrl.toString()); }
     });
-    view->setHtml(UpdatesPage::html(UpdatesPage::check()), QUrl("qbrowse://updates"));
+    view->setHtml(themeQbrowseHtml(UpdatesPage::html(UpdatesPage::check())), QUrl("qbrowse://updates"));
 }
 
 void BrowserWindow::openPasswordsPage() {
