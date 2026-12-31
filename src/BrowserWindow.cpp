@@ -294,6 +294,20 @@ BrowserWindow::BrowserWindow(bool incognito, QWidget *parent) : QMainWindow(pare
     );
     m_addressBar->setVisible(true);
     m_addressBar->show();
+        const QString logoPath = QCoreApplication::applicationDirPath() + "/resources/quanalv-browse.png";
+    const QIcon appLogo(QPixmap(logoPath).isNull() ? QPixmap("resources/quanalv-browse.png") : QPixmap(logoPath));
+    if (!appLogo.isNull()) {
+        setWindowIcon(appLogo);
+    }
+    auto *logoBadge = new QLabel(urlBand);
+    logoBadge->setObjectName("quanalvLogoBadge");
+    logoBadge->setFixedSize(26, 26);
+    logoBadge->setScaledContents(true);
+    if (!appLogo.isNull()) {
+        logoBadge->setPixmap(appLogo.pixmap(26, 26));
+    }
+    urlLayout->addWidget(logoBadge);
+    urlLayout->addSpacing(6);
     urlLayout->addWidget(m_addressBar, 1);
     m_omniboxPopup = new OmniboxPopup(m_addressBar, m_bookmarks, m_history, this);
     connect(m_omniboxPopup, &OmniboxPopup::urlSelected, this, [this](const QUrl &url) {
